@@ -1,0 +1,19 @@
+# $DOMAIN_API se define en docker-compose.cloud.yml (via tu .env de la
+# raiz) — algo como "api.tudominio.com".
+# - Si es un dominio real: Caddy pide y renueva un certificado HTTPS
+#   real con Let's Encrypt automaticamente, sin nada mas que
+#   configurar, y redirige HTTP -> HTTPS.
+# - Si dejas el valor por defecto (":80"): Caddy sirve solo por HTTP,
+#   sin intentar TLS — util para probar por IP antes de tener dominio.
+{$DOMAIN_API} {
+	encode gzip
+
+	# CORS explicito ademas del que ya pone api-gateway (defensa en
+	# profundidad — si algun dia agregas otro origen de pruebas).
+	reverse_proxy api-gateway:8080
+
+	log {
+		output stdout
+		format console
+	}
+}

@@ -1,0 +1,16 @@
+seccion_id,titulo,unidad,tema,fecha_impartida,url_video,silabo_url,duracion_segundos
+1,Introducción a la Lógica Proposicional,Unidad 1,Tablas de Verdad,2022-08-10,https://www.youtube.com/watch?v=vKe0UKSpNQQ,https://www.rationalrealm.com/philosophy/logic/propositional-logic-primer.html,1083
+1,Conjuntos y Relaciones,Unidad 2,Relaciones de Equivalencia,2022-08-24,https://www.youtube.com/watch?v=KmcRMlv9_T4,https://es.khanacademy.org/math/aritmetica-pe-pre-u/xce51e392da300f11:relaciones-logicas-y-conjuntos/xce51e392da300f11:relaciones-y-operaciones-entre-conjuntos/a/1512-relaciones-y-operaciones-entre-conjuntos-leyes-del-lgebra-de-conjuntos,317
+1,"Combinatoria: Permutaciones, Combinaciones y el Binomio de Newton",Unidad 3,Principios de Conteo,2022-09-07,https://www.youtube.com/watch?v=3RAvqpEvYFw,https://www.superprof.es/apuntes/escolar/matematicas/probabilidades/combinatoria/variaciones-permutaciones-y-combinaciones.html,273
+2,Complejidad Algorítmica y Notación Big-O,Unidad 1,Análisis Asintótico,2022-08-11,https://www.youtube.com/watch?v=MyAiCtuhiqQ,https://www.luisllamas.es/complejidad-algoritmica-big-o/,752
+2,Recursividad y Backtracking,Unidad 2,Problema de las N-Reinas,2022-08-25,https://www.youtube.com/watch?v=YwRjEOFxvO0&t=50s,https://medium.com/@davidcabreraygarcia/la-recursividad-de-backtracking-3e6739609b08,723
+2,Árboles Binarios de Búsqueda,Unidad 4,Inserción y Balanceo,2022-09-15,https://www.youtube.com/watch?v=tBaOQeyXYqg,https://www.w3schools.com/dsa/dsa_data_binarysearchtrees.php,917
+3,Principios SOLID en la Práctica,Unidad 2,"Single Responsibility, Open/Closed",2022-10-03,https://www.youtube.com/watch?v=g1shhx5Nvv8,https://profile.es/blog/principios-solid-desarrollo-software-calidad/,760
+3,Patrón Observer y Publicación-Suscripción,Unidad 3,Patrones de Comportamiento,2022-10-17,https://www.youtube.com/watch?v=HFkZb1g8faA,https://embeddedartistry.com/fieldatlas/differentiating-observer-and-publish-subscribe-patterns/,399
+4,Modelo Entidad-Relación,Unidad 1,Diagramas ER,2022-08-12,https://www.youtube.com/watch?v=NJp-uJGwg6k,https://mexico.unir.net/noticias/ingenieria/modelo-entidad-relacion/,188
+4,Normalización hasta 3FN,Unidad 3,Formas Normales,2022-09-02,https://www.youtube.com/watch?v=m7kpSO6kqY8,https://www.digitalocean.com/community/tutorials/database-normalization,1046
+5,Procesos vs. Hilos,Unidad 1,Concurrencia Básica,2022-08-09,https://www.youtube.com/watch?v=n6IxKTS2zYs,https://www.geeksforgeeks.org/operating-systems/difference-between-process-and-thread/,1039
+6,Capa de Transporte: TCP y UDP,Unidad 2,Control de Flujo,2022-08-13,https://www.youtube.com/watch?v=F0AeFEuGDRM,https://www.ibm.com/docs/es/aix/7.1.0?topic=protocols-internet-transport-level,500
+2,Clase sin link de video (debe fallar),Unidad 5,Prueba de error,2022-09-20,,,3000
+99,Clase con sección inexistente (debe fallar),Unidad 1,Prueba de error,2022-08-01,https://www.youtube.com/watch?v=ZK8QUphO4MA,,3000
+abc,Clase con seccion_id inválido (debe fallar),Unidad 1,Prueba de error,2022-08-01,https://www.youtube.com/watch?v=ZK8QUphO4MA,,3000

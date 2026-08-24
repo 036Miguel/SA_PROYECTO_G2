@@ -1,0 +1,31 @@
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+export const env = {
+  port: Number(process.env.PORT ?? 8080),
+  identityServiceUrl: process.env.IDENTITY_SERVICE_URL ?? 'identity-service:50051',
+  playbackServiceUrl: process.env.PLAYBACK_SERVICE_URL ?? 'playback-service:50052',
+  analyticsServiceUrl: process.env.ANALYTICS_SERVICE_URL ?? 'analytics-service:50053',
+  catalogServiceUrl: process.env.CATALOG_SERVICE_URL ?? 'catalog-service:50054',
+  cookie: {
+    accessName: process.env.COOKIE_ACCESS_NAME ?? 'session_token',
+    accessMaxAgeMs: Number(process.env.COOKIE_ACCESS_MAX_AGE_MS ?? 15 * 60 * 1000), // 15 min
+    refreshName: process.env.COOKIE_REFRESH_NAME ?? 'refresh_token',
+    refreshMaxAgeMs: Number(process.env.COOKIE_REFRESH_MAX_AGE_MS ?? 7 * 24 * 60 * 60 * 1000), // 7 dias
+    secure: (process.env.COOKIE_SECURE ?? 'true') === 'true',
+    // 'strict' funciona cuando frontend y API comparten el mismo
+    // origen (ej. Caddy haciendo proxy de /api en el mismo dominio).
+    // 'none' es OBLIGATORIO cuando estan en dominios distintos (ej.
+    // frontend en Cloud Storage + API en tu VM) — 'strict' o incluso
+    // 'lax' hacen que el navegador NUNCA envie la cookie en ese caso,
+    // rompiendo el login sin ningun error visible en la consola.
+    // 'none' exige secure=true (ya es el default de arriba).
+    sameSite: (process.env.COOKIE_SAMESITE ?? 'strict') as 'strict' | 'lax' | 'none',
+  },
+  corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
+  // Directorio de disco (volumen Docker) donde se guardan los binarios
+  // del Repositorio de Material Adjunto. catalog-service solo persiste
+  // metadata; el gateway es el unico que toca el sistema de archivos.
+  uploadsDir: process.env.UPLOADS_DIR ?? './uploads',
+};

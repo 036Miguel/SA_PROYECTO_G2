@@ -1,0 +1,465 @@
+syntax = "proto3";
+
+package catalog;
+
+// Microservicio de Catalogo (TypeScript)
+// Catalogo de cursos/clases, inscripciones y fichas de clase.
+service CatalogService {
+  // --- Estudiante ---
+  rpc ListClases (ListClasesRequest) returns (ListClasesResponse);
+  rpc GetClaseDetalle (GetClaseDetalleRequest) returns (ClaseDetalleResponse);
+  rpc ListCursosInscritos (ListCursosInscritosRequest) returns (ListCursosInscritosResponse);
+  rpc InscribirCurso (InscribirCursoRequest) returns (Ack);
+  rpc ListCursosCatalogo (ListCursosCatalogoRequest) returns (ListCursosCatalogoResponse);
+  rpc ListClasesPorCurso (ListClasesPorCursoRequest) returns (ListClasesPorCursoResponse);
+
+  // --- Catedratico / Auxiliar ---
+  rpc ListMisSecciones (ListMisSeccionesRequest) returns (ListMisSeccionesResponse);
+  rpc CreateClase (CreateClaseRequest) returns (ClaseAck);
+  rpc UpdateClase (UpdateClaseRequest) returns (Ack);
+  rpc ListEstudiantesSeccion (ListEstudiantesSeccionRequest) returns (ListEstudiantesSeccionResponse);
+  rpc MatricularEstudiante (MatricularEstudianteRequest) returns (Ack);
+  rpc GetClasesBasico (GetClasesBasicoRequest) returns (GetClasesBasicoResponse);
+
+  // --- Fase 2: Capitulos (Video Chapters) ---
+  rpc CrearCapitulo (CrearCapituloRequest) returns (CapituloAck);
+  rpc ListarCapitulos (ListarCapitulosRequest) returns (ListarCapitulosResponse);
+  rpc ActualizarCapitulo (ActualizarCapituloRequest) returns (Ack);
+  rpc EliminarCapitulo (EliminarCapituloRequest) returns (Ack);
+
+  // --- Fase 2: Material Adjunto (Repositorio de Recursos) ---
+  rpc RegistrarMaterialAdjunto (RegistrarMaterialAdjuntoRequest) returns (MaterialAdjuntoAck);
+  rpc ListarMaterialesAdjuntos (ListarMaterialesAdjuntosRequest) returns (ListarMaterialesAdjuntosResponse);
+  rpc EliminarMaterialAdjunto (EliminarMaterialAdjuntoRequest) returns (Ack);
+  rpc RegistrarDescargaMaterialAdjunto (RegistrarDescargaMaterialAdjuntoRequest) returns (RegistrarDescargaMaterialAdjuntoResponse);
+
+  // --- Admin: catalogo academico ---
+  rpc ListEscuelas (Empty) returns (ListEscuelasResponse);
+  rpc CreateEscuela (CreateEscuelaRequest) returns (Ack);
+  rpc ListCursosAdmin (Empty) returns (ListCursosAdminResponse);
+  rpc CreateCurso (CreateCursoRequest) returns (Ack);
+  rpc ListSemestres (Empty) returns (ListSemestresResponse);
+  rpc CreateSemestre (CreateSemestreRequest) returns (Ack);
+  rpc CreateSeccion (CreateSeccionRequest) returns (SeccionAck);
+  rpc ListSeccionesAdmin (Empty) returns (ListSeccionesAdminResponse);
+  rpc AssignAuxiliar (AssignAuxiliarRequest) returns (Ack);
+  rpc ListDocentesActivos (Empty) returns (ListDocentesActivosResponse);
+  rpc ImportarClasesCsv (ImportarClasesCsvRequest) returns (ImportarClasesCsvResponse);
+}
+
+message Empty {}
+
+message Ack {
+  bool success = 1;
+  string message = 2;
+}
+
+message ListClasesRequest {
+  string busqueda = 1;
+  int64 semestre_id = 2;
+  int64 escuela_id = 3;
+  int32 limite = 4;
+  int64 seccion_id = 5;
+  int64 curso_id = 6;
+  int64 catedratico_id = 7;
+  int32 pagina = 8;  // 1-based; el servidor cae en 1 si viene 0 o negativo
+}
+
+message ClaseResumen {
+  int64 clase_id = 1;
+  string codigo_curso = 2;
+  string nombre_curso = 3;
+  string titulo = 4;
+  string unidad = 5;
+  string tema = 6;
+  string youtube_video_id = 7;
+  int32 duracion_segundos = 8;
+  repeated string tags = 9;
+  int64 seccion_id = 10;
+}
+
+message ListClasesResponse {
+  repeated ClaseResumen items = 1;
+  int32 total = 2;          // total de clases que calzan con los filtros (todas las paginas)
+  int32 pagina = 3;
+  int32 total_paginas = 4;
+}
+
+message GetClaseDetalleRequest {
+  int64 clase_id = 1;
+}
+
+message ClaseDetalleResponse {
+  bool found = 1;
+  ClaseResumen resumen = 2;
+  string fecha_impartida = 3;
+  string silabo_url = 4;
+  string semestre = 5;
+  string escuela = 6;
+  int64 catedratico_id_ref = 7;
+}
+
+message ListCursosInscritosRequest {
+  int64 usuario_id = 1;
+}
+
+message SeccionInscrita {
+  int64 seccion_id = 1;
+  string codigo_curso = 2;
+  string nombre_curso = 3;
+  int32 creditos = 4;
+  string seccion = 5;
+  string horario = 6;
+  int64 catedratico_id_ref = 7;
+  string estado_matricula = 8;
+  int64 curso_id = 9;
+}
+
+message ListCursosInscritosResponse {
+  repeated SeccionInscrita items = 1;
+}
+
+message InscribirCursoRequest {
+  int64 usuario_id = 1;
+  int64 seccion_id = 2;
+}
+
+// ---------- Catalogo agrupado por Curso (todos los roles) ----------
+// El catalogo principal muestra CURSOS (9 por pagina), no clases sueltas.
+// Al entrar a un curso se listan sus clases agrupadas por Unidad.
+
+message ListCursosCatalogoRequest {
+  string busqueda = 1;
+  int32 pagina = 2;  // 1-based
+}
+
+message CursoCatalogoItem {
+  int64 curso_id = 1;
+  string codigo = 2;
+  string nombre = 3;
+  string escuela = 4;
+  int32 creditos = 5;
+  int32 total_clases = 6;
+}
+
+message ListCursosCatalogoResponse {
+  repeated CursoCatalogoItem items = 1;
+  int32 total = 2;
+  int32 pagina = 3;
+  int32 total_paginas = 4;
+}
+
+message ListClasesPorCursoRequest {
+  int64 curso_id = 1;
+}
+
+message ListClasesPorCursoResponse {
+  bool found = 1;
+  int64 curso_id = 2;
+  string codigo_curso = 3;
+  string nombre_curso = 4;
+  string escuela = 5;
+  int32 creditos = 6;
+  repeated ClaseResumen items = 7;
+}
+
+// ---------- Catedratico / Auxiliar ----------
+
+message ListMisSeccionesRequest {
+  int64 usuario_id = 1;
+}
+
+message SeccionDocente {
+  int64 seccion_id = 1;
+  string codigo_curso = 2;
+  string nombre_curso = 3;
+  string seccion = 4;
+  string horario = 5;
+  string rol_staff = 6;
+  int32 total_estudiantes = 7;
+}
+
+message ListMisSeccionesResponse {
+  repeated SeccionDocente items = 1;
+}
+
+message CreateClaseRequest {
+  int64 usuario_id = 1;
+  int64 seccion_id = 2;
+  string titulo = 3;
+  string unidad = 4;
+  string tema = 5;
+  string fecha_impartida = 6;
+  string url_video = 7;
+  string silabo_url = 8;
+  int32 duracion_segundos = 9;
+}
+
+message ClaseAck {
+  bool success = 1;
+  string message = 2;
+  int64 clase_id = 3;
+}
+
+message UpdateClaseRequest {
+  int64 usuario_id = 1;
+  int64 clase_id = 2;
+  string titulo = 3;
+  string unidad = 4;
+  string tema = 5;
+  string fecha_impartida = 6;
+  string url_video = 7;
+  string silabo_url = 8;
+  int32 duracion_segundos = 9;
+}
+
+message ListEstudiantesSeccionRequest {
+  int64 usuario_id = 1;
+  int64 seccion_id = 2;
+}
+
+message EstudianteInscrito {
+  int64 usuario_id_ref = 1;
+  string estado_matricula = 2;
+  string fecha_inscripcion = 3;
+}
+
+message ListEstudiantesSeccionResponse {
+  bool authorized = 1;
+  repeated EstudianteInscrito items = 2;
+}
+
+message MatricularEstudianteRequest {
+  int64 usuario_id = 1;              // quien solicita (catedratico o auxiliar)
+  int64 seccion_id = 2;
+  int64 usuario_id_estudiante = 3;   // a quien se matricula
+}
+
+// Resuelve IDs de clase CONOCIDOS (ej. desde playback-service o
+// analytics-service) a su metadata de catalogo, SIN paginacion — no es
+// "navegar el catalogo", es "ya se cuales IDs necesito, dame sus datos".
+// Mismo patron que GetUsuariosBasico en identity-service.
+message GetClasesBasicoRequest {
+  repeated int64 clase_ids = 1;
+}
+
+message GetClasesBasicoResponse {
+  repeated ClaseResumen items = 1;
+}
+
+// ---------- Fase 2: Capitulos (Video Chapters) ----------
+// Segmentacion de una clase_grabada en bloques tematicos con marca de
+// tiempo de inicio. Solo el catedratico titular o un auxiliar de la
+// seccion pueden gestionarlos (misma autorizacion de docenteService).
+
+message Capitulo {
+  int64 capitulo_id = 1;
+  int64 clase_id = 2;
+  string titulo = 3;
+  int32 tiempo_inicio_segundos = 4;
+  int32 orden = 5;
+}
+
+message CrearCapituloRequest {
+  int64 usuario_id = 1;
+  int64 clase_id = 2;
+  string titulo = 3;
+  int32 tiempo_inicio_segundos = 4;
+  int32 orden = 5;
+}
+
+message CapituloAck {
+  bool success = 1;
+  string message = 2;
+  int64 capitulo_id = 3;
+}
+
+message ListarCapitulosRequest {
+  int64 clase_id = 1;
+}
+
+message ListarCapitulosResponse {
+  repeated Capitulo items = 1;
+}
+
+message ActualizarCapituloRequest {
+  int64 usuario_id = 1;
+  int64 capitulo_id = 2;
+  string titulo = 3;
+  int32 tiempo_inicio_segundos = 4;
+  int32 orden = 5;
+}
+
+message EliminarCapituloRequest {
+  int64 usuario_id = 1;
+  int64 capitulo_id = 2;
+}
+
+// ---------- Fase 2: Material Adjunto (Repositorio de Recursos) ----------
+// El binario del archivo NO viaja por gRPC: api-gateway lo recibe via
+// multipart, lo guarda en el volumen de disco compartido (./uploads) y
+// solo envia la METADATA a catalog-service para persistir en BD.
+
+message MaterialAdjunto {
+  int64 adjunto_id = 1;
+  int64 clase_id = 2;
+  string nombre_original = 3;
+  string extension = 4;
+  string mime_type = 5;
+  int32 tamano_bytes = 6;
+  int32 version = 7;
+  int64 subido_por = 8;
+  string fecha_subida = 9;
+  int32 contador_descargas = 10;
+  string ruta_almacenamiento = 11;  // uso interno del gateway, no exponer al cliente
+}
+
+message RegistrarMaterialAdjuntoRequest {
+  int64 usuario_id = 1;
+  int64 clase_id = 2;
+  string nombre_original = 3;
+  string extension = 4;
+  string mime_type = 5;
+  int32 tamano_bytes = 6;
+  string ruta_almacenamiento = 7;
+}
+
+message MaterialAdjuntoAck {
+  bool success = 1;
+  string message = 2;
+  int64 adjunto_id = 3;
+  int32 version = 4;
+}
+
+message ListarMaterialesAdjuntosRequest {
+  int64 clase_id = 1;
+}
+
+message ListarMaterialesAdjuntosResponse {
+  repeated MaterialAdjunto items = 1;
+}
+
+message EliminarMaterialAdjuntoRequest {
+  int64 usuario_id = 1;
+  int64 adjunto_id = 2;
+}
+
+message RegistrarDescargaMaterialAdjuntoRequest {
+  int64 adjunto_id = 1;
+}
+
+message RegistrarDescargaMaterialAdjuntoResponse {
+  bool found = 1;
+  string ruta_almacenamiento = 2;
+  string nombre_original = 3;
+}
+
+// ---------- Admin ----------
+
+message EscuelaItem {
+  int64 escuela_id = 1;
+  string nombre = 2;
+}
+
+message ListEscuelasResponse {
+  repeated EscuelaItem items = 1;
+}
+
+message CreateEscuelaRequest {
+  string nombre = 1;
+}
+
+message CursoAdminItem {
+  int64 curso_id = 1;
+  string nombre = 2;
+  string codigo = 3;
+  int32 creditos = 4;
+  int64 escuela_id = 5;
+}
+
+message ListCursosAdminResponse {
+  repeated CursoAdminItem items = 1;
+}
+
+message CreateCursoRequest {
+  string nombre = 1;
+  string codigo = 2;
+  int32 creditos = 3;
+  int64 escuela_id = 4;
+}
+
+message SemestreItem {
+  int64 semestre_id = 1;
+  int32 anio = 2;
+  string ciclo = 3;
+}
+
+message ListSemestresResponse {
+  repeated SemestreItem items = 1;
+}
+
+message CreateSeccionRequest {
+  int64 curso_id = 1;
+  int64 semestre_id = 2;
+  int64 catedratico_id_ref = 3;
+  string seccion = 4;
+  string horario = 5;
+}
+
+message SeccionAck {
+  bool success = 1;
+  string message = 2;
+  int64 seccion_id = 3;
+}
+
+message AssignAuxiliarRequest {
+  int64 seccion_id = 1;
+  int64 usuario_id_ref = 2;
+}
+
+message CreateSemestreRequest {
+  int32 anio = 1;
+  string ciclo = 2;
+}
+
+message SeccionAdminItem {
+  int64 seccion_id = 1;
+  string codigo_curso = 2;
+  string nombre_curso = 3;
+  string seccion = 4;
+  string horario = 5;
+  int64 catedratico_id_ref = 6;
+  int32 anio = 7;
+  string ciclo = 8;
+}
+
+message ListSeccionesAdminResponse {
+  repeated SeccionAdminItem items = 1;
+}
+
+// ---------- Docentes activos (para el filtro "Docente" del catalogo) ----------
+
+message ListDocentesActivosResponse {
+  repeated int64 catedratico_ids = 1;
+}
+
+// ---------- Ingesta masiva via CSV ----------
+// Requisito del enunciado: las inserciones deben pasar OBLIGATORIAMENTE
+// por sp_registrar_clase (ver sql/19_sp_registrar_clase.sql) — nunca un
+// INSERT directo, ni siquiera en la ruta masiva.
+
+message ImportarClasesCsvRequest {
+  string csv_content = 1;
+}
+
+message FilaError {
+  int32 fila = 1;
+  string motivo = 2;
+}
+
+message ImportarClasesCsvResponse {
+  bool success = 1;
+  string message = 2;
+  int32 creadas = 3;
+  repeated FilaError errores = 4;
+}

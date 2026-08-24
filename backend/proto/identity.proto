@@ -1,0 +1,240 @@
+syntax = "proto3";
+
+package identity;
+
+// Microservicio de Identidad (TypeScript)
+// Autenticacion institucional, roles y perfiles de estudiante.
+service IdentityService {
+  rpc Register (RegisterRequest) returns (RegisterResponse);
+  rpc Login (LoginRequest) returns (LoginResponse);
+  rpc LoginWithGoogle (GoogleLoginRequest) returns (LoginResponse);
+  rpc ValidateToken (ValidateTokenRequest) returns (ValidateTokenResponse);
+  rpc RefreshToken (RefreshTokenRequest) returns (RefreshTokenResponse);
+  rpc Logout (LogoutRequest) returns (LogoutResponse);
+
+  // --- Admin: gestion de usuarios ---
+  rpc ListUsuarios (ListUsuariosRequest) returns (ListUsuariosResponse);
+  rpc UpdateRolesUsuario (UpdateRolesUsuarioRequest) returns (Ack);
+  rpc UpdateEstadoCuenta (UpdateEstadoCuentaRequest) returns (Ack);
+
+  // --- Perfil propio (cualquier usuario autenticado) ---
+  rpc GetPerfil (GetPerfilRequest) returns (PerfilResponse);
+  rpc UpdatePerfil (UpdatePerfilRequest) returns (Ack);
+  rpc ChangePassword (ChangePasswordRequest) returns (Ack);
+
+  // --- Resolucion de usuarios (Catedratico/Auxiliar/Admin) ---
+  rpc GetUsuariosBasico (GetUsuariosBasicoRequest) returns (GetUsuariosBasicoResponse);
+
+  // --- Notificaciones por correo ---
+  // Llamado por catalog-service (cross-service) cuando se crea una clase.
+  rpc NotificarNuevaClase (NotificarNuevaClaseRequest) returns (NotificarNuevaClaseResponse);
+  // Llamado por el Gateway cuando el Admin envia un aviso general.
+  rpc EnviarAvisoSistema (EnviarAvisoSistemaRequest) returns (EnviarAvisoSistemaResponse);
+  // Preferencias del usuario autenticado.
+  rpc GetPreferenciasNotificacion (GetPreferenciasNotificacionRequest) returns (PreferenciasNotificacionResponse);
+  rpc SetSuscripcionCurso (SetSuscripcionCursoRequest) returns (Ack);
+  rpc SetAvisosSistema (SetAvisosSistemaRequest) returns (Ack);
+}
+
+message Ack {
+  bool success = 1;
+  string message = 2;
+}
+
+message RegisterRequest {
+  string correo_institucional = 1;
+  string nombre = 2;
+  string apellido = 3;
+  string password = 4;
+}
+
+message RegisterResponse {
+  bool success = 1;
+  string message = 2;
+  int64 usuario_id = 3;
+}
+
+message LoginRequest {
+  string correo_institucional = 1;
+  string password = 2;
+  string user_agent = 3;
+  string ip_origen = 4;
+}
+
+message LoginResponse {
+  bool success = 1;
+  string message = 2;
+  string jwt_token = 3;
+  int64 usuario_id = 4;
+  repeated string roles = 5;
+  string refresh_token = 6;
+}
+
+message GoogleLoginRequest {
+  string id_token = 1;
+  string user_agent = 2;
+  string ip_origen = 3;
+}
+
+message ValidateTokenRequest {
+  string jwt_token = 1;
+}
+
+message ValidateTokenResponse {
+  bool valid = 1;
+  int64 usuario_id = 2;
+  repeated string roles = 3;
+  string message = 4;
+}
+
+message RefreshTokenRequest {
+  string refresh_token = 1;
+}
+
+message RefreshTokenResponse {
+  bool success = 1;
+  string message = 2;
+  string jwt_token = 3;
+  string refresh_token = 4;
+}
+
+message LogoutRequest {
+  string refresh_token = 1;
+}
+
+message LogoutResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// ---------- Admin: gestion de usuarios ----------
+
+message ListUsuariosRequest {
+  string busqueda = 1;
+  int32 limite = 2;
+}
+
+message UsuarioAdminItem {
+  int64 usuario_id = 1;
+  string correo_institucional = 2;
+  string nombre = 3;
+  string apellido = 4;
+  string estado_cuenta = 5;
+  repeated string roles = 6;
+}
+
+message ListUsuariosResponse {
+  repeated UsuarioAdminItem items = 1;
+}
+
+message UpdateRolesUsuarioRequest {
+  int64 usuario_id = 1;
+  repeated string roles = 2;
+}
+
+message UpdateEstadoCuentaRequest {
+  int64 usuario_id = 1;
+  string estado_cuenta = 2;
+}
+
+// ---------- Perfil propio ----------
+
+message GetPerfilRequest {
+  int64 usuario_id = 1;
+}
+
+message PerfilResponse {
+  bool found = 1;
+  int64 usuario_id = 2;
+  string correo_institucional = 3;
+  string nombre = 4;
+  string apellido = 5;
+  string carnet = 6;
+  string carrera = 7;
+  int32 semestre_actual = 8;
+  repeated string roles = 9;
+}
+
+message UpdatePerfilRequest {
+  int64 usuario_id = 1;
+  string nombre = 2;
+  string apellido = 3;
+  string carnet = 4;
+  string carrera = 5;
+  int32 semestre_actual = 6;
+}
+
+message ChangePasswordRequest {
+  int64 usuario_id = 1;
+  string password_actual = 2;
+  string password_nueva = 3;
+}
+
+// ---------- Resolucion de usuarios ----------
+
+message GetUsuariosBasicoRequest {
+  repeated int64 usuario_ids = 1;
+}
+
+message UsuarioBasico {
+  int64 usuario_id = 1;
+  string nombre = 2;
+  string apellido = 3;
+  string correo_institucional = 4;
+}
+
+message GetUsuariosBasicoResponse {
+  repeated UsuarioBasico items = 1;
+}
+
+// ---------- Notificaciones por correo ----------
+
+message NotificarNuevaClaseRequest {
+  repeated int64 usuario_ids = 1;   // estudiantes inscritos en la seccion
+  int64 curso_id = 2;               // para revisar suscripcion por curso
+  string titulo_clase = 3;
+  string unidad = 4;
+  string codigo_curso = 5;
+  string nombre_curso = 6;
+  string url_clase = 7;
+}
+
+message NotificarNuevaClaseResponse {
+  int32 enviados = 1;
+  int32 omitidos = 2;
+}
+
+message EnviarAvisoSistemaRequest {
+  string asunto = 1;
+  string mensaje = 2;
+}
+
+message EnviarAvisoSistemaResponse {
+  int32 enviados = 1;
+}
+
+message GetPreferenciasNotificacionRequest {
+  int64 usuario_id = 1;
+  repeated int64 curso_ids = 2;  // cursos en los que esta inscrito, para saber el estado de cada uno
+}
+
+message SuscripcionCursoItem {
+  int64 curso_id = 1;
+  bool activo = 2;
+}
+
+message PreferenciasNotificacionResponse {
+  bool avisos_sistema = 1;
+  repeated SuscripcionCursoItem suscripciones = 2;
+}
+
+message SetSuscripcionCursoRequest {
+  int64 usuario_id = 1;
+  int64 curso_id = 2;
+  bool activo = 3;
+}
+
+message SetAvisosSistemaRequest {
+  int64 usuario_id = 1;
+  bool activo = 2;
+}

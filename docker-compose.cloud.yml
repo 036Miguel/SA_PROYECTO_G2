@@ -1,0 +1,202 @@
+# ============================================================
+# docker-compose.cloud.yml — despliegue HIBRIDO en GCP
+# ============================================================
+# Topologia: Cloud SQL (MySQL administrado) + Cloud Storage (frontend
+# estatico, fuera de este archivo por completo) + los 5 microservicios
+# y el Gateway corriendo juntos en UNA VM via Docker Compose.
+#
+# Diferencias frente a correr TODO en la VM (version anterior de este
+# archivo, ver git history si la necesitas de referencia):
+#
+# 1. NO hay contenedor `mysql-db` — la base de datos vive en Cloud SQL.
+#    `cloud-sql-proxy` es un tunel seguro hacia ella: cada microservicio
+#    le apunta como si fuera un MySQL local (DB_HOST: cloud-sql-proxy),
+#    sin manejar certificados TLS ni exponer la IP de Cloud SQL.
+#
+# 2. NO hay contenedor `frontend` sirviendo archivos estaticos — el
+#    build de React se sube directo a un bucket de Cloud Storage (ver
+#    DEPLOYMENT_GCP.md, seccion "Frontend en Cloud Storage").
+#
+# 3. Como el frontend YA NO comparte origen con el Gateway (antes
+#    Caddy los servia desde el mismo dominio), api-gateway necesita su
+#    propio HTTPS publico. `gateway-proxy` (Caddy) cumple ese unico
+#    rol ahora: terminar TLS para un subdominio tipo api.tudominio.com
+#    y reenviar todo hacia api-gateway.
+#
+# 4. Las cookies de sesion pasan de SameSite=Strict a SameSite=None
+#    (variable COOKIE_SAMESITE) — obligatorio cuando frontend y API
+#    estan en dominios distintos, o el navegador nunca las envia.
+#
+# Variables esperadas en el .env de la RAIZ del proyecto:
+#   DOMAIN_API, VITE_GOOGLE_CLIENT_ID
+# (MYSQL_ROOT_PASSWORD ya NO aplica aqui — Cloud SQL gestiona sus
+# propias credenciales, ver DEPLOYMENT_GCP.md)
+# ============================================================
+
+services:
+  cloud-sql-proxy:
+    image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.14.0
+    container_name: cloud-sql-proxy
+    # INSTANCE_CONNECTION_NAME tiene forma "proyecto:region:instancia"
+    # (lo imprime `gcloud sql instances describe` — ver la guia).
+    # Autentica via la cuenta de servicio ADJUNTA A LA VM (metadata
+    # server de GCE) — por eso NO hace falta montar ningun archivo de
+    # credenciales aqui, a diferencia de correrlo en tu laptop.
+    command:
+      - "--address=0.0.0.0"
+      - "--port=3306"
+      - "${CLOUD_SQL_INSTANCE_CONNECTION_NAME}"
+    ports: []
+    networks:
+      - vod-network
+    restart: unless-stopped
+
+  identity-service:
+    build:
+      context: .
+      dockerfile: backend/services/identity-service/Dockerfile
+    container_name: identity-service
+    env_file:
+      - ./backend/services/identity-service/.env
+    environment:
+      DB_HOST: cloud-sql-proxy
+      DB_PORT: "3306"
+      DB_NAME: identity_catalog_db
+    depends_on:
+      - cloud-sql-proxy
+    networks:
+      - vod-network
+    restart: unless-stopped
+
+  playback-service:
+    build:
+      context: .
+      dockerfile: backend/services/playback-service/Dockerfile
+    container_name: playback-service
+    env_file:
+      - ./backend/services/playback-service/.env
+    environment:
+      DB_HOST: cloud-sql-proxy
+      DB_PORT: "3306"
+      DB_NAME: playback_db
+    depends_on:
+      - cloud-sql-proxy
+    networks:
+      - vod-network
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - vod-network
+    restart: unless-stopped
+
+  analytics-service:
+    build:
+      context: .
+      dockerfile: backend/services/analytics-service/Dockerfile
+    container_name: analytics-service
+    env_file:
+      - ./backend/services/analytics-service/.env
+    environment:
+      DB_HOST: cloud-sql-proxy
+      DB_PORT: "3306"
+      DB_NAME: analytics_db
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      PLAYBACK_SERVICE_URL: playback-service:50052
+    depends_on:
+      cloud-sql-proxy:
+        condition: service_started
+      redis:
+        condition: service_healthy
+      playback-service:
+        condition: service_started
+    networks:
+      - vod-network
+    restart: unless-stopped
+
+  catalog-service:
+    build:
+      context: .
+      dockerfile: backend/services/catalog-service/Dockerfile
+    container_name: catalog-service
+    env_file:
+      - ./backend/services/catalog-service/.env
+    environment:
+      DB_HOST: cloud-sql-proxy
+      DB_PORT: "3306"
+      DB_NAME: catalog_db
+      IDENTITY_SERVICE_URL: identity-service:50051
+      # Dominio del FRONTEND (Cloud Storage + Load Balancer), no el de
+      # la API — es el link que va dentro del correo de "nueva clase".
+      FRONTEND_BASE_URL: https://${DOMAIN_APP:-localhost}
+    depends_on:
+      cloud-sql-proxy:
+        condition: service_started
+      identity-service:
+        condition: service_started
+    networks:
+      - vod-network
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: backend/api-gateway/Dockerfile
+    container_name: api-gateway
+    env_file:
+      - ./backend/api-gateway/.env
+    environment:
+      IDENTITY_SERVICE_URL: identity-service:50051
+      PLAYBACK_SERVICE_URL: playback-service:50052
+      ANALYTICS_SERVICE_URL: analytics-service:50053
+      CATALOG_SERVICE_URL: catalog-service:50054
+      # El dominio real del FRONTEND (Cloud Storage + LB) — con
+      # dominios distintos, CORS_ORIGIN debe ser exacto o el navegador
+      # rechaza las respuestas.
+      CORS_ORIGIN: https://${DOMAIN_APP:-localhost}
+      COOKIE_SECURE: "true"
+      COOKIE_SAMESITE: "none"
+    depends_on:
+      - identity-service
+      - playback-service
+      - analytics-service
+      - catalog-service
+    networks:
+      - vod-network
+    restart: unless-stopped
+    # SIN "ports:" — solo gateway-proxy (Caddy) le habla a este
+    # contenedor dentro de vod-network.
+
+  gateway-proxy:
+    image: caddy:2-alpine
+    container_name: gateway-proxy
+    environment:
+      DOMAIN_API: ${DOMAIN_API:-:80}
+    volumes:
+      - ./backend/api-gateway/Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api-gateway
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - vod-network
+    restart: unless-stopped
+
+networks:
+  vod-network:
+    driver: bridge
+
+volumes:
+  caddy_data:
+  caddy_config:

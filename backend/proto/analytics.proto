@@ -1,0 +1,104 @@
+syntax = "proto3";
+
+package analytics;
+
+option go_package = "github.com/academica-vod/analytics-service/pb;pb";
+
+service AnalyticsService {
+  rpc RegisterVisualizacion (RegisterVisualizacionRequest) returns (Ack);
+  rpc GetRankingClases (GetRankingRequest) returns (GetRankingResponse);
+  rpc GetTendencias (GetTendenciasRequest) returns (GetTendenciasResponse);
+  rpc GetRecomendaciones (GetRecomendacionesRequest) returns (GetRecomendacionesResponse);
+  rpc RegisterValoracion (RegisterValoracionRequest) returns (Ack);
+  rpc GetVistasPorSemana (GetVistasPorSemanaRequest) returns (GetVistasPorSemanaResponse);
+  rpc GetTendenciasClases (GetTendenciasClasesRequest) returns (GetTendenciasClasesResponse);
+}
+
+message Ack {
+  bool success = 1;
+  string message = 2;
+}
+
+message RegisterVisualizacionRequest {
+  int64 clase_id = 1;
+}
+
+message GetRankingRequest {
+  int32 limite = 1;
+}
+
+message RankingItem {
+  int64 clase_id = 1;
+  int64 vistas_totales = 2;
+  double promedio_valoracion = 3;
+}
+
+message GetRankingResponse {
+  repeated RankingItem items = 1;
+  bool from_cache = 2;
+}
+
+message GetTendenciasRequest {
+  int32 limite = 1;
+}
+
+message TendenciaItem {
+  string tema = 1;
+  string periodo = 2;
+  double score_tendencia = 3;
+  bool epoca_examenes = 4;
+}
+
+message GetTendenciasResponse {
+  repeated TendenciaItem items = 1;
+  bool from_cache = 2;
+}
+
+message GetRecomendacionesRequest {
+  int64 usuario_id = 1;
+  int32 limite = 2;
+}
+
+message RecomendacionItem {
+  int64 clase_id = 1;
+  double score = 2;
+}
+
+message GetRecomendacionesResponse {
+  repeated RecomendacionItem items = 1;
+}
+
+message RegisterValoracionRequest {
+  int64 usuario_id = 1;
+  int64 clase_id = 2;
+  int32 puntuacion = 3;
+  string comentario = 4;
+}
+
+message GetVistasPorSemanaRequest {
+  int32 limite_semanas = 1;
+}
+
+message SemanaVistas {
+  int32 semana = 1;
+  int32 anio = 2;
+  int64 total_vistas = 3;
+}
+
+message GetVistasPorSemanaResponse {
+  repeated SemanaVistas items = 1;
+}
+
+message GetTendenciasClasesRequest {
+  int32 limite = 1;
+}
+
+message TendenciaClaseItem {
+  int64 clase_id = 1;
+  double score = 2;
+  int64 vistas_semana_actual = 3;
+}
+
+message GetTendenciasClasesResponse {
+  repeated TendenciaClaseItem items = 1;
+}

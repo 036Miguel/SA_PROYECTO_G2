@@ -1,0 +1,24 @@
+{
+  "name": "catalog-service",
+  "version": "1.0.0",
+  "description": "Microservicio de Catalogo, Secciones e Inscripciones (TypeScript)",
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.10.9",
+    "@grpc/proto-loader": "^0.7.13",
+    "dotenv": "^16.4.5",
+    "mysql2": "^3.10.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.2",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.5.2",
+    "vitest": "^2.1.4"
+  }
+}

@@ -1,0 +1,161 @@
+services:
+  mysql-db:
+    image: mysql:8.0
+    container_name: mysql-db
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # Los .sql en ./backend/sql se ejecutan automaticamente, en orden
+      # alfabetico, SOLO la primera vez que se crea el volumen (imagen
+      # oficial de MySQL).
+      - ./backend/sql:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-rootpassword}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - vod-network
+
+  identity-service:
+    build:
+      context: .
+      dockerfile: backend/services/identity-service/Dockerfile
+    container_name: identity-service
+    env_file:
+      - ./backend/services/identity-service/.env
+    environment:
+      DB_HOST: mysql-db
+      DB_PORT: "3306"
+      DB_NAME: identity_catalog_db
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+    ports:
+      - "50051:50051"
+    networks:
+      - vod-network
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: backend/api-gateway/Dockerfile
+    container_name: api-gateway
+    env_file:
+      - ./backend/api-gateway/.env
+    environment:
+      IDENTITY_SERVICE_URL: identity-service:50051
+      PLAYBACK_SERVICE_URL: playback-service:50052
+      ANALYTICS_SERVICE_URL: analytics-service:50053
+      CATALOG_SERVICE_URL: catalog-service:50054
+      UPLOADS_DIR: /app/uploads
+    volumes:
+      # Repositorio de Material Adjunto (Fase 2): binarios en disco,
+      # metadata en catalog_db. Persiste entre reinicios del contenedor.
+      - uploads_data:/app/uploads
+    depends_on:
+      - identity-service
+      - playback-service
+      - analytics-service
+      - catalog-service
+    ports:
+      - "8080:8080"
+    networks:
+      - vod-network
+    restart: unless-stopped
+
+  playback-service:
+    build:
+      context: .
+      dockerfile: backend/services/playback-service/Dockerfile
+    container_name: playback-service
+    env_file:
+      - ./backend/services/playback-service/.env
+    environment:
+      DB_HOST: mysql-db
+      DB_PORT: "3306"
+      DB_NAME: playback_db
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+    ports:
+      - "50052:50052"
+    networks:
+      - vod-network
+    restart: unless-stopped
+
+  redis:
+    image: redis:alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - vod-network
+
+  analytics-service:
+    build:
+      context: .
+      dockerfile: backend/services/analytics-service/Dockerfile
+    container_name: analytics-service
+    env_file:
+      - ./backend/services/analytics-service/.env
+    environment:
+      DB_HOST: mysql-db
+      DB_PORT: "3306"
+      DB_NAME: analytics_db
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      PLAYBACK_SERVICE_URL: playback-service:50052
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      playback-service:
+        condition: service_started
+    ports:
+      - "50053:50053"
+    networks:
+      - vod-network
+    restart: unless-stopped
+
+  catalog-service:
+    build:
+      context: .
+      dockerfile: backend/services/catalog-service/Dockerfile
+    container_name: catalog-service
+    env_file:
+      - ./backend/services/catalog-service/.env
+    environment:
+      DB_HOST: mysql-db
+      DB_PORT: "3306"
+      DB_NAME: catalog_db
+      IDENTITY_SERVICE_URL: identity-service:50051
+      FRONTEND_BASE_URL: http://localhost:5173
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+    ports:
+      - "50054:50054"
+    networks:
+      - vod-network
+    restart: unless-stopped
+
+networks:
+  vod-network:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  uploads_data:

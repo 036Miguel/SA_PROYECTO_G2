@@ -1,0 +1,31 @@
+# $DOMAIN se define en docker-compose.cloud.yml (via tu .env de la raiz).
+# - Si es un dominio real ("miapp.com"): Caddy pide y renueva un
+#   certificado HTTPS real con Let's Encrypt automaticamente, sin nada
+#   mas que configurar, y redirige HTTP -> HTTPS.
+# - Si dejas el valor por defecto (":80"): Caddy sirve solo por HTTP,
+#   sin intentar TLS — util para probar por IP antes de tener dominio.
+{$DOMAIN} {
+	encode gzip
+
+	# Todo lo que empiece con /api va al Gateway — mismo origen que el
+	# frontend, cero configuracion de CORS necesaria en el navegador.
+	handle /api/* {
+		reverse_proxy api-gateway:8080
+	}
+
+	# El resto son los archivos estaticos de React. try_files con
+	# fallback a index.html es obligatorio para que las rutas de
+	# react-router (ej. /catalogo/curso/5) no den 404 al recargar
+	# la pagina directamente en esa URL.
+	handle {
+		root * /usr/share/caddy
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
+

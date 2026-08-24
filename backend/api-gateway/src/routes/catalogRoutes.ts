@@ -1,0 +1,210 @@
+import { Router, Response } from 'express';
+import { catalogClient } from '../grpc/catalogClient';
+import { identityClient, callGrpc } from '../grpc/identityClient';
+import { requireAuth, AuthenticatedRequest } from '../middleware/authMiddleware';
+import { resolveSafeUploadPath } from '../middleware/uploadMiddleware';
+
+export const catalogRouter = Router();
+
+catalogRouter.use(requireAuth);
+
+catalogRouter.get('/clases', async (req: AuthenticatedRequest, res: Response) => {
+const { busqueda, semestreId, escuelaId, limite, seccionId, cursoId, catedraticoId, pagina } = req.query;
+try {
+    const response = await callGrpc<any, any>(catalogClient.listClases.bind(catalogClient), {
+    busqueda: busqueda ?? '',
+    semestreId: semestreId ? Number(semestreId) : 0,
+    escuelaId: escuelaId ? Number(escuelaId) : 0,
+    seccionId: seccionId ? Number(seccionId) : 0,
+    cursoId: cursoId ? Number(cursoId) : 0,
+    catedraticoId: catedraticoId ? Number(catedraticoId) : 0,
+    pagina: pagina ? Number(pagina) : 1,
+    // El tope real (10) lo aplica catalog-service sin importar lo que
+    // se pida aqui — "limite" solo viaja por si algun consumidor
+    // interno quisiera menos de 10.
+    limite: limite ? Number(limite) : 10,
+    });
+    return res.status(200).json(response);
+} catch (err) {
+    console.error('[api-gateway] Error en /catalog/clases:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de catálogo no disponible.' });
+}
+});
+
+/**
+ * Filtros del catalogo (Semestre/Escuela/Curso/Docente), disponibles
+ * para CUALQUIER usuario autenticado — a diferencia de
+ * /api/catalog-admin/* (solo Admin), estas son lecturas de apoyo para
+ * poblar los selects de filtro en /catalogo, no gestion administrativa.
+ */
+catalogRouter.get('/escuelas', async (_req: AuthenticatedRequest, res: Response) => {
+const response = await callGrpc<any, any>(catalogClient.listEscuelas.bind(catalogClient), {});
+return res.status(200).json(response);
+});
+
+catalogRouter.get('/cursos', async (_req: AuthenticatedRequest, res: Response) => {
+const response = await callGrpc<any, any>(catalogClient.listCursosAdmin.bind(catalogClient), {});
+return res.status(200).json(response);
+});
+
+catalogRouter.get('/semestres', async (_req: AuthenticatedRequest, res: Response) => {
+const response = await callGrpc<any, any>(catalogClient.listSemestres.bind(catalogClient), {});
+return res.status(200).json(response);
+});
+
+/** Docentes con al menos una sección activa, con nombre resuelto desde identity-service. */
+catalogRouter.get('/docentes', async (_req: AuthenticatedRequest, res: Response) => {
+try {
+    const idsResponse = await callGrpc<any, { catedraticoIds: string[] }>(
+    catalogClient.listDocentesActivos.bind(catalogClient),
+    {}
+    );
+    const ids = idsResponse.catedraticoIds ?? [];
+    if (ids.length === 0) {
+    return res.status(200).json({ items: [] });
+    }
+
+    const nombresResponse = await callGrpc<any, any>(identityClient.getUsuariosBasico.bind(identityClient), {
+    usuarioIds: ids,
+    });
+    return res.status(200).json(nombresResponse);
+} catch (err) {
+    console.error('[api-gateway] Error en /catalog/docentes:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de catálogo no disponible.' });
+}
+});
+
+catalogRouter.get('/clases/:claseId', async (req: AuthenticatedRequest, res: Response) => {
+try {
+    const response = await callGrpc<any, any>(catalogClient.getClaseDetalle.bind(catalogClient), {
+    claseId: req.params.claseId,
+    });
+    if (!response.found) {
+    return res.status(404).json({ success: false, message: 'Clase no encontrada.' });
+    }
+    return res.status(200).json(response);
+} catch (err) {
+    console.error('[api-gateway] Error en GET /catalog/clases/:claseId:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de catálogo no disponible.' });
+}
+});
+
+catalogRouter.get('/asignaciones', async (req: AuthenticatedRequest, res: Response) => {
+try {
+    const response = await callGrpc<any, any>(catalogClient.listCursosInscritos.bind(catalogClient), {
+    usuarioId: req.usuarioId,
+    });
+    return res.status(200).json(response);
+} catch (err) {
+    console.error('[api-gateway] Error en /catalog/asignaciones:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de catálogo no disponible.' });
+}
+});
+
+catalogRouter.post('/asignaciones', async (req: AuthenticatedRequest, res: Response) => {
+const { seccionId } = req.body ?? {};
+if (!seccionId) {
+    return res.status(400).json({ success: false, message: 'seccionId es obligatorio.' });
+}
+
+try {
+    const response = await callGrpc<any, { success: boolean; message: string }>(
+    catalogClient.inscribirCurso.bind(catalogClient),
+    { usuarioId: req.usuarioId, seccionId }
+    );
+    return res.status(response.success ? 201 : 409).json(response);
+} catch (err) {
+    console.error('[api-gateway] Error en POST /catalog/asignaciones:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de catálogo no disponible.' });
+}
+});
+
+/**
+ * Catalogo principal (todos los roles): CURSOS, no clases sueltas —
+ * 9 por pagina. Ruta distinta de /cursos (que devuelve el listado
+ * completo sin paginar, usado solo para poblar selects de filtro).
+ */
+catalogRouter.get('/cursos-catalogo', async (req: AuthenticatedRequest, res: Response) => {
+const { busqueda, pagina } = req.query;
+try {
+    const response = await callGrpc<any, any>(catalogClient.listCursosCatalogo.bind(catalogClient), {
+    busqueda: busqueda ?? '',
+    pagina: pagina ? Number(pagina) : 1,
+    });
+    return res.status(200).json(response);
+} catch (err) {
+    console.error('[api-gateway] Error en /catalog/cursos-catalogo:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de catálogo no disponible.' });
+}
+});
+
+/** Todas las clases de un curso, agrupables por Unidad en el frontend. */
+catalogRouter.get('/cursos-catalogo/:cursoId/clases', async (req: AuthenticatedRequest, res: Response) => {
+try {
+    const response = await callGrpc<any, any>(catalogClient.listClasesPorCurso.bind(catalogClient), {
+    cursoId: req.params.cursoId,
+    });
+    if (!response.found) {
+    return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
+    }
+    return res.status(200).json(response);
+} catch (err) {
+    console.error('[api-gateway] Error en /catalog/cursos-catalogo/:id/clases:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de catálogo no disponible.' });
+}
+});
+
+// ---------- Fase 2: Capitulos (lectura, cualquier autenticado) ----------
+
+catalogRouter.get('/clases/:claseId/capitulos', async (req: AuthenticatedRequest, res: Response) => {
+try {
+    const response = await callGrpc<any, { items: any[] }>(catalogClient.listarCapitulos.bind(catalogClient), {
+    claseId: req.params.claseId,
+    });
+    return res.status(200).json(response);
+} catch (err) {
+    console.error('[api-gateway] Error en /catalog/clases/:claseId/capitulos:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de catálogo no disponible.' });
+}
+});
+
+// ---------- Fase 2: Material Adjunto (lectura y descarga, cualquier autenticado) ----------
+
+catalogRouter.get('/clases/:claseId/materiales', async (req: AuthenticatedRequest, res: Response) => {
+try {
+    const response = await callGrpc<any, { items: any[] }>(
+    catalogClient.listarMaterialesAdjuntos.bind(catalogClient),
+    { claseId: req.params.claseId }
+    );
+    // rutaAlmacenamiento es un detalle interno del gateway — no exponerlo al cliente.
+    const items = (response.items ?? []).map(({ rutaAlmacenamiento, ...resto }) => resto);
+    return res.status(200).json({ items });
+} catch (err) {
+    console.error('[api-gateway] Error en /catalog/clases/:claseId/materiales:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de catálogo no disponible.' });
+}
+});
+
+catalogRouter.get('/materiales/:adjuntoId/descargar', async (req: AuthenticatedRequest, res: Response) => {
+try {
+    const response = await callGrpc<any, { found: boolean; rutaAlmacenamiento: string; nombreOriginal: string }>(
+    catalogClient.registrarDescargaMaterialAdjunto.bind(catalogClient),
+    { adjuntoId: req.params.adjuntoId }
+    );
+    if (!response.found) {
+    return res.status(404).json({ success: false, message: 'Material adjunto no encontrado.' });
+    }
+
+    const rutaAbsoluta = resolveSafeUploadPath(response.rutaAlmacenamiento);
+    if (!rutaAbsoluta) {
+    return res.status(400).json({ success: false, message: 'Ruta de archivo inválida.' });
+    }
+
+    return res.download(rutaAbsoluta, response.nombreOriginal, (err) => {
+    if (err) console.error('[api-gateway] Error sirviendo descarga de material adjunto:', err);
+    });
+} catch (err) {
+    console.error('[api-gateway] Error en GET /catalog/materiales/:adjuntoId/descargar:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de catálogo no disponible.' });
+}
+});
