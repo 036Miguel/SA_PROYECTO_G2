@@ -9,6 +9,9 @@ __pycache__/
 # Node 
 **/node_modules/
 
+# carpeta de los archivos de ayuda
+backend/api-gateway/uploads/
+
 
 # Distribution / packaging
 .Python
