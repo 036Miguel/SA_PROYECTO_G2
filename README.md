@@ -368,7 +368,7 @@ En esta sección se documentan los casos de uso expandidos, incluyendo diagramas
 | **Nombre del caso de uso** | **Sistema de Generación de Clases y Carga Masiva** |
 | **Actores** | Administrador de TI, Catedrático, Auxiliar, Base de Datos. |
 | **Propósito** | Centralizar, agilizar y delegar la creación de la estructura académica base, el alta individual o masiva de cursos, y la posterior asignación de docentes y estudiantes en la plataforma. |
-| **Visión General** | El microservicio desarrollado en **TypeScript** (encargado del catálogo de cursos y la gestión de roles) permite estructurar el ciclo académico. El Administrador de TI define escuelas, secciones y semestres (`CU6-6`), pudiendo crear cursos de forma individual (`CU6-1`) o en lote mediante archivos planos (`CU6-2`). Además, asocia el personal de cátedra (`CU6-3`), mientras que el Catedrático publica el contenido de las clases (`CU6-4`) y el Auxiliar matricula de forma manual a los estudiantes (`CU6-5`). |
+| **Visión General** | El microservicio desarrollado en **TypeScript** (encargado del catálogo de cursos y la gestión de roles) permite estructurar el ciclo académico. El Administrador de TI define escuelas, secciones y semestres (`CU6-6`), pudiendo crear cursos de forma individual (`CU6-1`) o en lote mediante archivos planos (`CU6-2`). Además, asocia el personal de cátedra (`CU6-3`), mientras que el Catedrático publica el contenido de las clases (`CU6-4`) y el Auxiliar matricula de forma manual a los estudiantes (`CU6-5`). Al publicar el contenido de una clase, el sistema además detecta automáticamente la duración real de la grabación a partir del enlace de video (`CU6-7`) y sincroniza el conjunto de etiquetas temáticas que alimentan el filtrado del catálogo (`CU6-8`). |
 | **Tipo** | Primario |
 | **Referencia** | Requerimiento 2: Gestión de Inscripción y permisos; Requerimiento 3: Catálogo, Búsqueda y Detalle de contenido. |
 | **Curso típico de eventos** | |
@@ -376,12 +376,78 @@ En esta sección se documentan los casos de uso expandidos, incluyendo diagramas
 | 1. El **Administrador de TI** inicia el proceso de configuración base de semestres, escuelas y secciones (`CU6-6`). | 2. El sistema valida los datos de la estructura e inserta la configuración jerárquica en la base de datos de catálogo. |
 | 3. El **Administrador de TI** selecciona la opción de carga masiva de cursos (`CU6-2`) y carga el archivo correspondiente. | 4. El sistema procesa el lote de datos y ejecuta de manera transaccional un **Procedimiento Almacenado** para dar de alta los cursos de forma masiva. |
 | 5. El **Administrador de TI** realiza la asignación de docentes y auxiliares a sus respectivos cursos (`CU6-3`). | 6. El sistema vincula las cuentas de los catedráticos y auxiliares a los códigos de curso en la base de datos transaccional. |
-| 7. El **Catedrático** ingresa al sistema y publica el contenido multimedia e informativo de una clase específica (`CU6-4`). | 8. El sistema registra la clase, asociando la grabación y la ficha técnica (unidad, tema y material de apoyo) para su posterior despliegue en el catálogo. |
-| 9. El **Auxiliar** gestiona la inscripción manual de estudiantes pendientes en la sección (`CU6-5`). | 10. El sistema matricula a los alumnos correspondientes y habilita de inmediato su acceso al contenido del curso. |
+| 7. El **Catedrático** ingresa el enlace de la grabación al publicar el contenido de una clase específica (`CU6-4`). | 8. El sistema ejecuta **Detectar Duración de la Grabación (`CU6-7`)** y autocompleta el campo correspondiente, habilitando su captura manual si el video es privado o no responde. |
+| 9. El **Catedrático** registra las etiquetas temáticas de la clase y confirma la publicación. | 10. El sistema ejecuta **Sincronizar Etiquetas de la Clase (`CU6-8`)**, normalizando los nombres y reutilizando las etiquetas ya existentes, y registra la clase con su ficha técnica (unidad, tema y material de apoyo) para su posterior despliegue en el catálogo. |
+| 11. El **Auxiliar** gestiona la inscripción manual de estudiantes pendientes en la sección (`CU6-5`). | 12. El sistema matricula a los alumnos correspondientes y habilita de inmediato su acceso al contenido del curso. |
 | **Cursos Alternativos** | |
 | **Excepción 1a (Formato de archivo inválido)** | Si el archivo de carga masiva de cursos tiene un formato corrupto o campos obligatorios vacíos, el sistema interrumpe la carga, aplica un rollback transaccional para mantener la consistencia de los datos y reporta los errores de validación en pantalla. |
 | **Excepción 2a (Duplicidad en asignación docente)** | Si el sistema detecta que el catedrático o el auxiliar ya cuenta con una asignación activa en el mismo curso, sección y semestre, bloquea la inserción en la base de datos para evitar conflictos lógicos y notifica el error de duplicidad. |
+| **Excepción 3a (Duración no detectable)** | Si el video es privado, ha sido eliminado o no responde dentro del tiempo de espera, el sistema notifica la situación y permite continuar con la duración ingresada manualmente, sin bloquear la publicación de la clase. |
 
+
+---
+---
+
+* CDU-7: Segmentación de Clases por Capítulos Temáticos
+
+![CDU7](img/CDU-7Expandido.png)
+
+### **Descripción**
+
+| Campo | Descripción |
+| :--- | :--- |
+| **Identificador caso de uso** | **CU7** |
+| **Nombre del caso de uso** | **Segmentación de Clases por Capítulos Temáticos (Video Chapters)** |
+| **Actores** | Catedrático, Auxiliar, Estudiante, Base de Datos (Catálogo). |
+| **Propósito** | Permitir que el personal académico divida una grabación extensa en bloques temáticos con marca de tiempo, para que el estudiante localice y repase directamente el tema que necesita sin recorrer el video completo. |
+| **Visión General** | El microservicio de **TypeScript** persiste los capítulos en la base de datos del catálogo, aplicando una regla de negocio pura que valida el rango de la marca de tiempo contra la duración de la grabación y contra los capítulos ya existentes. El panel de gestión anticipa esa misma restricción en el cliente, y el reproductor consume el índice ordenado para dibujar una barra segmentada y un menú de salto rápido que reposiciona el video en el segundo exacto. |
+| **Tipo** | Primario |
+| **Referencia** | Fase 2 — Alcance 2: Segmentación por capítulos y temas (Video Chapter). |
+| **Curso típico de eventos** | |
+| **Acciones del usuario (Sistemas Externos)** | **Respuesta del Sistema** |
+| 1. El **Catedrático** o **Auxiliar** abre una clase en el panel de gestión y solicita **Crear Capítulo Temático (`CU7-1`)**. | 2. El sistema muestra la duración registrada de la grabación como límite superior, resuelve la sección a la que pertenece la clase y ejecuta **Verificar Permiso de Gestión sobre la Sección (`CU7-5`)**. |
+| 3. El usuario ingresa el título del bloque, la marca de tiempo de inicio y el orden de navegación. | 4. El sistema ejecuta **Validar Rango de Marca de Tiempo (`CU7-2`)**, contrastando el valor contra la duración total de la grabación y contra los capítulos ya registrados. |
+| | 5. El sistema persiste el capítulo en la base de datos del catálogo y retorna el identificador asignado. |
+| 6. El usuario corrige el título o reordena un capítulo existente (`CU7-3`) o lo elimina (`CU7-4`). | 7. El sistema revalida el rango excluyendo el propio capítulo del control de duplicados y actualiza o elimina el registro de forma definitiva. |
+| 8. El **Estudiante** abre la clase en el reproductor. | 9. El sistema entrega el índice de capítulos ordenado y el cliente ejecuta **Renderizar Barra de Reproducción Segmentada (`CU7-7`)**, ubicando cada marcador de forma proporcional a la duración. |
+| 10. El **Estudiante** selecciona un tema del menú interactivo. | 11. El sistema ejecuta **Saltar al Capítulo Seleccionado (`CU7-8`)**, reposicionando el reproductor en el segundo exacto de inicio sin recargar el video ni consultar nuevamente al servidor. |
+| **Cursos Alternativos** | |
+| **Excepción 1a (Sin permiso sobre la sección)** | Si el solicitante no es el catedrático titular ni un auxiliar de la sección a la que pertenece la clase, el sistema rechaza la operación y no realiza ninguna escritura en la base de datos. |
+| **Excepción 2a (Marca de tiempo inválida o duplicada)** | Si el tiempo de inicio es negativo, iguala o supera la duración de la grabación, o coincide con el de otro capítulo —o si el orden ya está ocupado—, el sistema aborta la operación e informa el motivo específico; el panel de gestión anticipa esta restricción deshabilitando el envío, y la restricción de unicidad en la base de datos actúa como última barrera de integridad. |
+| **Excepción 3a (Clase sin duración registrada)** | Si la grabación no tiene duración registrada (caso de clases importadas por carga masiva CSV), el sistema omite la validación de límite superior y acepta el capítulo, para no bloquear la segmentación del acervo histórico. |
+
+---
+---
+
+* CDU-8: Repositorio de Material Adjunto y Recursos de Laboratorio
+
+![CDU8](img/CDU-8Expandido.png)
+
+### **Descripción**
+
+| Campo | Descripción |
+| :--- | :--- |
+| **Identificador caso de uso** | **CU8** |
+| **Nombre del caso de uso** | **Repositorio de Material Adjunto y Recursos de Laboratorio** |
+| **Actores** | Catedrático, Auxiliar, Estudiante, Personal Académico, Almacenamiento de Archivos, Base de Datos (Catálogo). |
+| **Propósito** | Centralizar la publicación, el versionado y la descarga controlada del material de apoyo de cada clase (presentaciones, guías en PDF y código fuente de laboratorio), midiendo su uso real. |
+| **Visión General** | El **API Gateway** recibe el archivo por carga multiparte, aplica una primera barrera de extensiones y tamaño, y lo almacena en un volumen de disco dedicado; únicamente la **metadata** viaja por **gRPC** hacia el microservicio de **TypeScript**, que revalida extensión, tipo MIME y tamaño como fuente de verdad de negocio, calcula la versión del archivo y la persiste. El binario nunca ingresa al motor relacional ni al canal gRPC, y su ruta física jamás se expone al cliente. |
+| **Tipo** | Primario |
+| **Referencia** | Fase 2 — Alcance 3: Repositorio de Material Adjunto y Recursos de laboratorio. |
+| **Curso típico de eventos** | |
+| **Acciones del usuario (Sistemas Externos)** | **Respuesta del Sistema** |
+| 1. El **Catedrático** o **Auxiliar** selecciona un archivo y solicita **Subir Material Adjunto (`CU8-1`)**. | 2. El **API Gateway** ejecuta la primera instancia de **Validar Extensión y Tipo MIME (`CU8-4`)** y aplica el límite de tamaño, rechazando el archivo antes de completar la escritura en disco. |
+| | 3. El sistema almacena el binario en el volumen de archivos con un nombre único y transmite únicamente la metadata al microservicio de catálogo. |
+| | 4. El microservicio ejecuta **Verificar Permiso de Gestión sobre la Sección (`CU8-7`)** y revalida extensión, tipo MIME y tamaño como fuente de verdad de negocio. |
+| | 5. El sistema ejecuta **Versionar Automáticamente el Archivo (`CU8-2`)**, consultando la última versión registrada para ese nombre en esa clase y asignando la siguiente, sin sobrescribir el material previo. |
+| 6. El **Estudiante** abre la ficha técnica de la clase y consulta **Listar Material de la Clase (`CU8-8`)**. | 7. El sistema devuelve la metadata de cada recurso —nombre, extensión, tamaño y versión— omitiendo deliberadamente la ruta física de almacenamiento. |
+| 8. El **Estudiante** solicita **Descargar Material Adjunto (`CU8-3`)**. | 9. El sistema ejecuta **Registrar Métrica de Descarga (`CU8-5`)**, incrementa el contador del archivo, resuelve la ruta verificando que permanezca dentro del directorio autorizado y entrega el archivo con su nombre original. |
+| 10. El **Catedrático** o **Auxiliar** retira un recurso obsoleto (`CU8-6`). | 11. El sistema verifica nuevamente el permiso sobre la sección y elimina el registro de metadata del repositorio. |
+| **Cursos Alternativos** | |
+| **Excepción 1a (Extensión o tipo MIME no permitido)** | Si el archivo no pertenece a la lista blanca o su tipo MIME no corresponde a su extensión, el sistema interrumpe la carga e informa el motivo; si el rechazo ocurre en la validación de negocio, el gateway elimina el binario huérfano del disco para no dejar residuos. |
+| **Excepción 2a (Archivo excede el tamaño máximo)** | Si el archivo supera los 50 MB, el sistema aborta la transferencia antes de completarla y notifica el límite permitido, evitando saturar el volumen de almacenamiento. |
+| **Excepción 3a (Ruta de almacenamiento inválida)** | Si la ruta resuelta para la descarga quedara fuera del directorio autorizado, el sistema bloquea la entrega del archivo, impidiendo el acceso a rutas ajenas al repositorio. |
+| **Excepción 4a (Servicio de catálogo no disponible)** | Si el microservicio de catálogo no responde durante el registro, el sistema elimina el binario ya escrito en disco e informa la indisponibilidad, garantizando que no queden archivos sin metadata asociada. |
 
 
 ---
