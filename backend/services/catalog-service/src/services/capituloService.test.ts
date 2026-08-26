@@ -57,6 +57,7 @@ class FakeDocenteRepository implements IDocenteRepository {
     return 0;
   }
   async updateClase(): Promise<void> {}
+  async syncEtiquetas(): Promise<void> {}
   async obtenerSeccionIdDeClase(claseId: number): Promise<number | null> {
     return claseId === CLASE_ID ? SECCION_ID : null;
   }

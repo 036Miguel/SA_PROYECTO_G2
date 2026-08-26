@@ -23,6 +23,8 @@ const [formCapitulo, setFormCapitulo] = useState(CAPITULO_VACIO);
 const [mensajeCapitulo, setMensajeCapitulo] = useState<string | null>(null);
 const [mensajeMaterial, setMensajeMaterial] = useState<string | null>(null);
 const [subiendo, setSubiendo] = useState(false);
+// null mientras carga; 0 significa "duracion no registrada" (sin tope superior).
+const [duracionSegundos, setDuracionSegundos] = useState<number | null>(null);
 
 async function cargarCapitulos() {
     const res = await catalogApi.getCapitulos(Number(claseId));
@@ -37,11 +39,21 @@ async function cargarMateriales() {
 useEffect(() => {
     cargarCapitulos();
     cargarMateriales();
+    catalogApi.getClaseDetalle(Number(claseId)).then((res) => {
+        if (res.ok && res.data.found) setDuracionSegundos(res.data.resumen.duracionSegundos);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
 }, [claseId]);
 
+const excedeDuracion =
+    duracionSegundos !== null && duracionSegundos > 0 && formCapitulo.tiempoInicioSegundos >= duracionSegundos;
+
 async function handleCrearCapitulo(e: FormEvent) {
     e.preventDefault();
+    if (excedeDuracion) {
+        setMensajeCapitulo('El tiempo de inicio debe ser menor a la duración de la clase (ver arriba).');
+        return;
+    }
     const res = await catalogStaffApi.crearCapitulo(claseId, {
         ...formCapitulo,
         orden: capitulos.length,
@@ -77,7 +89,14 @@ async function handleEliminarMaterial(adjuntoId: string) {
 return (
     <div className="grid grid-cols-1 gap-4 border-t border-slate-100 bg-brand-100/20 p-4 sm:grid-cols-2">
         <div>
-            <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-brand-700">Capítulos</h4>
+            <h4 className="mb-0.5 text-xs font-bold uppercase tracking-wide text-brand-700">Capítulos</h4>
+            <p className="mb-2 text-[11px] text-slate-400">
+                {duracionSegundos === null
+                    ? 'Cargando duración de la clase…'
+                    : duracionSegundos > 0
+                      ? `Duración de la clase: ${formatClock(duracionSegundos)} (${duracionSegundos} s) — el tiempo de inicio debe ser menor a este valor.`
+                      : 'Esta clase no tiene duración registrada; no se limita el tiempo de inicio.'}
+            </p>
             <ul className="mb-3 space-y-1">
                 {capitulos.length === 0 && <li className="text-xs text-slate-400">Sin capítulos todavía.</li>}
                 {capitulos.map((c) => (
@@ -105,13 +124,19 @@ return (
                 <input
                     type="number"
                     min={0}
+                    max={duracionSegundos && duracionSegundos > 0 ? duracionSegundos - 1 : undefined}
                     value={formCapitulo.tiempoInicioSegundos}
                     onChange={(e) => setFormCapitulo({ ...formCapitulo, tiempoInicioSegundos: Number(e.target.value) })}
+                    onWheel={(e) => e.currentTarget.blur()}
                     placeholder="Segundos"
                     required
-                    className="w-24 rounded-lg border border-brand-100 bg-white px-2.5 py-1.5 text-xs"
+                    className={`w-24 rounded-lg border bg-white px-2.5 py-1.5 text-xs ${excedeDuracion ? 'border-red-400 text-red-600' : 'border-brand-100'}`}
                 />
-                <button type="submit" className="flex items-center gap-1 rounded-lg bg-brand-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-800">
+                <button
+                    type="submit"
+                    disabled={excedeDuracion}
+                    className="flex items-center gap-1 rounded-lg bg-brand-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
                     <Plus className="h-3.5 w-3.5" />
                     Agregar
                 </button>

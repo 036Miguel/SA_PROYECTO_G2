@@ -56,7 +56,7 @@ export class DocenteService {
     return esCatedratico || esAuxiliar;
   }
 
-  async createClase(usuarioId: number, data: NuevaClase): Promise<ClaseAckResult> {
+  async createClase(usuarioId: number, data: NuevaClase, etiquetas: string[] = []): Promise<ClaseAckResult> {
     if (!(await this.esCatedraticoTitular(usuarioId, data.seccionId))) {
       return {
         success: false,
@@ -68,6 +68,7 @@ export class DocenteService {
     }
 
     const claseId = await this.docenteRepository.createClase(data);
+    await this.docenteRepository.syncEtiquetas(claseId, etiquetas);
 
     // Fire-and-forget: si falla el envio de correo, la clase ya quedo
     // creada de todas formas — no tiene sentido devolver un error de
@@ -100,7 +101,12 @@ export class DocenteService {
     }
   }
 
-  async updateClase(usuarioId: number, claseId: number, data: NuevaClase): Promise<ClaseAckResult> {
+  async updateClase(
+    usuarioId: number,
+    claseId: number,
+    data: NuevaClase,
+    etiquetas: string[] = []
+  ): Promise<ClaseAckResult> {
     const seccionId = await this.docenteRepository.obtenerSeccionIdDeClase(claseId);
     if (seccionId === null) {
       return { success: false, message: 'Clase no encontrada.' };
@@ -113,6 +119,7 @@ export class DocenteService {
     }
 
     await this.docenteRepository.updateClase(claseId, data);
+    await this.docenteRepository.syncEtiquetas(claseId, etiquetas);
     return { success: true, message: 'Clase actualizada exitosamente.' };
   }
 

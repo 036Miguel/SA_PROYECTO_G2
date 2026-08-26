@@ -27,7 +27,7 @@ try {
 });
 
 catalogStaffRouter.post('/clases', async (req: AuthenticatedRequest, res: Response) => {
-const { seccionId, titulo, unidad, tema, fechaImpartida, urlVideo, silaboUrl, duracionSegundos } = req.body ?? {};
+const { seccionId, titulo, unidad, tema, fechaImpartida, urlVideo, silaboUrl, duracionSegundos, etiquetas } = req.body ?? {};
 
 if (!seccionId || !titulo || !urlVideo) {
     return res.status(400).json({ success: false, message: 'seccionId, titulo y urlVideo son obligatorios.' });
@@ -46,6 +46,7 @@ try {
         urlVideo,
         silaboUrl: silaboUrl ?? '',
         duracionSegundos: duracionSegundos ?? 0,
+        etiquetas: Array.isArray(etiquetas) ? etiquetas : [],
     }
     );
     return res.status(response.success ? 201 : 403).json(response);
@@ -56,7 +57,7 @@ try {
 });
 
 catalogStaffRouter.put('/clases/:claseId', async (req: AuthenticatedRequest, res: Response) => {
-const { titulo, unidad, tema, fechaImpartida, urlVideo, silaboUrl, duracionSegundos } = req.body ?? {};
+const { titulo, unidad, tema, fechaImpartida, urlVideo, silaboUrl, duracionSegundos, etiquetas } = req.body ?? {};
 
 try {
     const response = await callGrpc<any, { success: boolean; message: string }>(
@@ -71,6 +72,7 @@ try {
         urlVideo,
         silaboUrl: silaboUrl ?? '',
         duracionSegundos: duracionSegundos ?? 0,
+        etiquetas: Array.isArray(etiquetas) ? etiquetas : [],
     }
     );
     return res.status(response.success ? 200 : 403).json(response);

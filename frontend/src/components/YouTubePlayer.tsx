@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { YTPlayer } from '../types/youtube';
+import { loadYouTubeIframeApi } from '../utils/youtube';
 
 export interface YouTubePlayerHandle {
 seekTo: (seconds: number) => void;
@@ -15,30 +16,6 @@ onPause?: () => void;
 onEnded?: () => void;
 }
 
-let apiLoadPromise: Promise<void> | null = null;
-
-/** Carga el script externo de YouTube una sola vez, sin importar cuantos reproductores haya en la pagina. */
-function loadYouTubeApi(): Promise<void> {
-if (window.YT?.Player) return Promise.resolve();
-if (apiLoadPromise) return apiLoadPromise;
-
-apiLoadPromise = new Promise((resolve) => {
-    const previousCallback = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => {
-    previousCallback?.();
-    resolve();
-    };
-
-    if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
-    const script = document.createElement('script');
-    script.src = 'https://www.youtube.com/iframe_api';
-    document.head.appendChild(script);
-    }
-});
-
-return apiLoadPromise;
-}
-
 /**
  * Envuelve la YouTube IFrame API. Expone seekTo/getCurrentTime via ref
  * para que la pagina del reproductor pueda saltar a un capitulo o leer
@@ -51,15 +28,30 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
     const playerRef = useRef<YTPlayer | null>(null);
     const [loaded, setLoaded] = useState(false);
 
+    // El constructor de YT.Player devuelve el objeto SINCRONAMENTE, pero
+    // sus metodos (getCurrentTime, seekTo) solo quedan disponibles una
+    // vez que el iframe termina de cargar (onReady, asincrono). Si algo
+    // llama a estos metodos antes de eso — o sobre una instancia ya
+    // destruida al cambiar de clase — el objeto existe pero el metodo
+    // no, y la llamada revienta con "no es una funcion". Los guards
+    // typeof cubren ambos casos sin depender de que el llamador sepa
+    // si el player ya esta listo.
     useImperativeHandle(ref, () => ({
-    seekTo: (seconds: number) => playerRef.current?.seekTo(seconds, true),
-    getCurrentTime: () => playerRef.current?.getCurrentTime() ?? 0,
+    seekTo: (seconds: number) => {
+        if (typeof playerRef.current?.seekTo === 'function') {
+        playerRef.current.seekTo(seconds, true);
+        }
+    },
+    getCurrentTime: () => {
+        return typeof playerRef.current?.getCurrentTime === 'function' ? playerRef.current.getCurrentTime() : 0;
+    },
     }));
 
     useEffect(() => {
     let cancelled = false;
+    setLoaded(false);
 
-    loadYouTubeApi().then(() => {
+    loadYouTubeIframeApi().then(() => {
         if (cancelled || !window.YT) return;
 
         playerRef.current = new window.YT.Player(containerId, {
@@ -82,6 +74,16 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
 
     return () => {
         cancelled = true;
+        // Destruye el reproductor anterior ANTES de que el efecto vuelva
+        // a correr con un videoId nuevo — sin esto, dos instancias de
+        // YT.Player terminan compartiendo el mismo contenedor DOM al
+        // navegar rapido entre clases (misma pagina, mismo componente
+        // reutilizado por React Router al cambiar solo el parametro de
+        // la URL), dejando la instancia vieja en un estado invalido.
+        if (typeof playerRef.current?.destroy === 'function') {
+        playerRef.current.destroy();
+        }
+        playerRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [videoId]);

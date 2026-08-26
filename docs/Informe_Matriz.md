@@ -111,7 +111,7 @@ Módulos técnicos relevantes: `src/api/*` (clientes HTTP tipados), `src/context
 
 ### 2.5 Infraestructura
 
-`docker-compose.local.yml` orquesta MySQL + `identity-service` + `playback-service` + `api-gateway`, cada uno con su propio `Dockerfile`. El frontend corre por separado con Vite (`npm run dev`). `docker-compose.cloud.yml` aún no existe.
+`docker-compose.dev.yml` orquesta MySQL + Redis + `identity-service` + `catalog-service` + `playback-service` + `analytics-service` + `api-gateway`, cada uno con su propio `Dockerfile`. El frontend corre por separado con Vite (`npm run dev`). `docker-compose.cloud.yml` cubre el despliegue híbrido en GCP.
 
 ---
 

@@ -30,6 +30,8 @@ export interface IDocenteRepository {
   listMisSecciones(usuarioId: number): Promise<SeccionDocenteRow[]>;
   createClase(data: NuevaClase): Promise<number>;
   updateClase(claseId: number, data: NuevaClase): Promise<void>;
+  /** Reemplaza el conjunto de etiquetas de una clase (get-or-create por nombre). */
+  syncEtiquetas(claseId: number, nombres: string[]): Promise<void>;
   obtenerSeccionIdDeClase(claseId: number): Promise<number | null>;
   listEstudiantesSeccion(seccionId: number): Promise<
     { usuarioIdRef: number; estadoMatricula: string; fechaInscripcion: string }[]
@@ -127,6 +129,34 @@ export class MysqlDocenteRepository implements IDocenteRepository {
         claseId,
       ]
     );
+  }
+
+  /**
+   * Reemplaza por completo las etiquetas de la clase: borra las
+   * asociaciones actuales y vuelve a crearlas contra `etiqueta` con
+   * get-or-create por nombre (columna UNIQUE — el "ON DUPLICATE KEY
+   * UPDATE etiqueta_id = LAST_INSERT_ID(etiqueta_id)" es el truco
+   * estandar de MySQL para recuperar el id existente en el mismo
+   * round-trip sin una segunda consulta SELECT).
+   */
+  async syncEtiquetas(claseId: number, nombres: string[]): Promise<void> {
+    const pool = getPool();
+    const limpios = [...new Set(nombres.map((n) => n.trim()).filter((n) => n.length > 0))];
+
+    await pool.query(`DELETE FROM clase_etiqueta WHERE clase_id = ?`, [claseId]);
+    if (limpios.length === 0) return;
+
+    for (const nombre of limpios) {
+      const [result] = await pool.query<ResultSetHeader>(
+        `INSERT INTO etiqueta (nombre) VALUES (?)
+         ON DUPLICATE KEY UPDATE etiqueta_id = LAST_INSERT_ID(etiqueta_id)`,
+        [nombre]
+      );
+      await pool.query(
+        `INSERT IGNORE INTO clase_etiqueta (clase_id, etiqueta_id) VALUES (?, ?)`,
+        [claseId, result.insertId]
+      );
+    }
   }
 
   async obtenerSeccionIdDeClase(claseId: number): Promise<number | null> {
