@@ -19,6 +19,15 @@ fechaImpartida: string;
 urlVideo: string;
 silaboUrl: string;
 duracionSegundos: number;
+/** Separadas por coma, ej. "Grafos, Algoritmos" — se parte en array antes de enviar. */
+etiquetas: string;
+}
+
+function parseEtiquetas(etiquetas: string): string[] {
+    return etiquetas
+        .split(',')
+        .map((e) => e.trim())
+        .filter((e) => e.length > 0);
 }
 
 export interface EstudianteInscritoBody {
@@ -40,13 +49,13 @@ listMisSecciones: () =>
 createClase: (data: NuevaClaseInput) =>
     apiFetch<{ success: boolean; message: string; claseId: string }>('/api/catalog-staff/clases', {
     method: 'POST',
-    body: JSON.stringify(data),
+    body: JSON.stringify({ ...data, etiquetas: parseEtiquetas(data.etiquetas) }),
     }),
 
 updateClase: (claseId: string, data: Omit<NuevaClaseInput, 'seccionId'>) =>
     apiFetch<{ success: boolean; message: string }>(`/api/catalog-staff/clases/${claseId}`, {
     method: 'PUT',
-    body: JSON.stringify(data),
+    body: JSON.stringify({ ...data, etiquetas: parseEtiquetas(data.etiquetas) }),
     }),
 
 listEstudiantesSeccion: (seccionId: string) =>

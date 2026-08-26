@@ -193,6 +193,7 @@ message CreateClaseRequest {
   string url_video = 7;
   string silabo_url = 8;
   int32 duracion_segundos = 9;
+  repeated string etiquetas = 10;
 }
 
 message ClaseAck {
@@ -211,6 +212,7 @@ message UpdateClaseRequest {
   string url_video = 7;
   string silabo_url = 8;
   int32 duracion_segundos = 9;
+  repeated string etiquetas = 10;
 }
 
 message ListEstudiantesSeccionRequest {

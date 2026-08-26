@@ -7,7 +7,8 @@ import { catalogStaffApi, EstudianteInscritoBody, NuevaClaseInput, SeccionDocent
 import { authApi, UsuarioBasicoBody } from '../../api/authApi';
 import { UserPicker, PickableUser } from '../../components/admin/UserPicker';
 import { ClaseContentManager } from '../../components/ClaseContentManager';
-import { formatFechaRelativa } from '../../utils/format';
+import { formatClock, formatFechaRelativa } from '../../utils/format';
+import { detectYoutubeVideoDurationSeconds, extractYoutubeVideoId } from '../../utils/youtube';
 
 type Vista = 'clases' | 'estudiantes';
 
@@ -19,6 +20,7 @@ const CLASE_VACIA: Omit<NuevaClaseInput, 'seccionId'> = {
     urlVideo: '',
     silaboUrl: '',
     duracionSegundos: 0,
+    etiquetas: '',
 };
 
 export function SeccionDetailPage() {
@@ -44,6 +46,7 @@ export function SeccionDetailPage() {
     const [claseExpandidaId, setClaseExpandidaId] = useState<string | null>(null);
     const [form, setForm] = useState(CLASE_VACIA);
     const [mensajeForm, setMensajeForm] = useState<string | null>(null);
+    const [estadoDuracion, setEstadoDuracion] = useState<'idle' | 'detectando' | 'detectada' | 'fallo'>('idle');
 
     const [estudianteAMatricular, setEstudianteAMatricular] = useState<PickableUser | null>(null);
     const [mensajeMatricula, setMensajeMatricula] = useState<string | null>(null);
@@ -100,6 +103,7 @@ export function SeccionDetailPage() {
         setClaseEditando(null);
         setForm(CLASE_VACIA);
         setMensajeForm(null);
+        setEstadoDuracion('idle');
         setMostrandoForm(true);
     }
 
@@ -113,9 +117,37 @@ export function SeccionDetailPage() {
             urlVideo: `https://www.youtube.com/watch?v=${c.youtubeVideoId}`,
             silaboUrl: '',
             duracionSegundos: c.duracionSegundos,
+            etiquetas: c.tags.join(', '),
         });
         setMensajeForm(null);
+        // Ya tiene una duracion conocida (viene de la clase existente) —
+        // no disparar deteccion automatica hasta que el usuario cambie
+        // el link de video.
+        setEstadoDuracion(c.duracionSegundos > 0 ? 'detectada' : 'idle');
         setMostrandoForm(true);
+    }
+
+    /**
+     * Calcula la duracion real del video instanciando un reproductor
+     * oculto de YouTube (sin API key) — evita que el catedratico tenga
+     * que escribir "Duración (segundos)" a mano, que es la fuente de
+     * valores absurdos como "2" o "4" segundos (typo o scroll accidental
+     * sobre el input numerico).
+     */
+    async function detectarDuracion(url: string) {
+        const videoId = extractYoutubeVideoId(url);
+        if (!videoId) {
+            setEstadoDuracion('idle');
+            return;
+        }
+        setEstadoDuracion('detectando');
+        const segundos = await detectYoutubeVideoDurationSeconds(videoId);
+        if (segundos && segundos > 0) {
+            setForm((prev) => ({ ...prev, duracionSegundos: segundos }));
+            setEstadoDuracion('detectada');
+        } else {
+            setEstadoDuracion('fallo');
+        }
     }
 
     async function handleSubmit(e: FormEvent) {
@@ -221,6 +253,7 @@ export function SeccionDetailPage() {
                                 <input
                                     value={form.urlVideo}
                                     onChange={(e) => setForm({ ...form, urlVideo: e.target.value })}
+                                    onBlur={(e) => detectarDuracion(e.target.value)}
                                     placeholder="Link de YouTube"
                                     required
                                     className="rounded-lg border border-brand-100 bg-brand-100/40 px-3 py-2 text-sm"
@@ -243,18 +276,51 @@ export function SeccionDetailPage() {
                                     onChange={(e) => setForm({ ...form, fechaImpartida: e.target.value })}
                                     className="rounded-lg border border-brand-100 bg-brand-100/40 px-3 py-2 text-sm"
                                 />
-                                <input
-                                    type="number"
-                                    min={0}
-                                    value={form.duracionSegundos}
-                                    onChange={(e) => setForm({ ...form, duracionSegundos: Number(e.target.value) })}
-                                    placeholder="Duración (segundos)"
-                                    className="rounded-lg border border-brand-100 bg-brand-100/40 px-3 py-2 text-sm"
-                                />
+                                <div className="flex flex-col gap-1">
+                                    <div className="flex gap-1.5">
+                                        <input
+                                            type="number"
+                                            min={0}
+                                            value={form.duracionSegundos}
+                                            onChange={(e) => setForm({ ...form, duracionSegundos: Number(e.target.value) })}
+                                            onWheel={(e) => e.currentTarget.blur()}
+                                            placeholder="Duración (segundos)"
+                                            className="w-full rounded-lg border border-brand-100 bg-brand-100/40 px-3 py-2 text-sm"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => detectarDuracion(form.urlVideo)}
+                                            disabled={estadoDuracion === 'detectando' || !form.urlVideo}
+                                            title="Detectar duración automáticamente desde el video de YouTube"
+                                            className="whitespace-nowrap rounded-lg border border-brand-100 bg-white px-2.5 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100/60 disabled:opacity-50"
+                                        >
+                                            {estadoDuracion === 'detectando' ? '…' : 'Detectar'}
+                                        </button>
+                                    </div>
+                                    {estadoDuracion === 'detectando' && (
+                                        <p className="text-[11px] text-slate-400">Detectando duración del video…</p>
+                                    )}
+                                    {estadoDuracion === 'detectada' && (
+                                        <p className="text-[11px] text-emerald-600">
+                                            Duración detectada automáticamente ({formatClock(form.duracionSegundos)}).
+                                        </p>
+                                    )}
+                                    {estadoDuracion === 'fallo' && (
+                                        <p className="text-[11px] text-amber-600">
+                                            No se pudo detectar automáticamente (video privado o restringido) — ingrésala manualmente.
+                                        </p>
+                                    )}
+                                </div>
                                 <input
                                     value={form.silaboUrl}
                                     onChange={(e) => setForm({ ...form, silaboUrl: e.target.value })}
                                     placeholder="Link del sílabo (opcional)"
+                                    className="sm:col-span-2 rounded-lg border border-brand-100 bg-brand-100/40 px-3 py-2 text-sm"
+                                />
+                                <input
+                                    value={form.etiquetas}
+                                    onChange={(e) => setForm({ ...form, etiquetas: e.target.value })}
+                                    placeholder="Etiquetas separadas por coma (ej. Grafos, Algoritmos)"
                                     className="sm:col-span-2 rounded-lg border border-brand-100 bg-brand-100/40 px-3 py-2 text-sm"
                                 />
                             </div>
