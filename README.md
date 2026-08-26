@@ -5,7 +5,8 @@
 4. Vista de Arquitectura (Modelo 4+1 vistas de Krutchten)
 5. Diseño del Modelado de Datos
 6. Diseño UI/UX (Mockups)
-7. Conclusiones
+7. Diseño UI/UX Fase 2 (Quetxal TV) — Mockups Nuevos
+8. Conclusiones
 
 ## Introducción
 El presente documento describe el análisis y diseño de la plataforma **YoUSAC**, una solución orientada a mejorar el acceso a clases grabadas dentro del entorno académico. El objetivo principal es modelar de forma estructurada los requisitos, procesos, componentes y flujos de interacción del sistema, para garantizar una arquitectura coherente, escalable y alineada con las necesidades de estudiantes, docentes y personal administrativo.
@@ -98,6 +99,43 @@ Listado formal, numerado y priorizado de todas las funciones de la plataforma.
 | **RF-025** | El sistema debe permitir la creación y publicación del contenido detallado de las clases (grabaciones, recursos, etc.). | Catedrático |
 | **RF-026** | El sistema debe permitir la asignación y matriculación manual de estudiantes a un curso específico. | Auxiliar |
 | **RF-027** | El sistema debe permitir definir la estructura académica base mediante la creación de Escuelas, Secciones y Semestres. | Administrador de TI |
+| **RF-028** | El sistema debe permitir al Catedrático titular asignar **etiquetas temáticas** a una clase al momento de crearla o editarla, para alimentar el filtrado por Temas del catálogo (RF-006). | Catedrático |
+| **RF-029** | El sistema debe **normalizar y deduplicar** las etiquetas recibidas, descartando espacios sobrantes y valores vacíos, y reutilizar las ya registradas en el catálogo general de etiquetas sin generar duplicados. | Sistema (DB) |
+| **RF-030** | El sistema debe **detectar automáticamente la duración real** de la grabación a partir del enlace de video proporcionado, autocompletando el campo correspondiente y permitiendo su captura manual cuando la detección no sea posible. | Catedrático, Sistema (Backend) |
+
+---
+
+## CU7: Segmentación de Clases por Capítulos Temáticos (Video Chapters)
+
+| No. RF | Descripción | Actores Involucrados |
+| :--- | :--- | :--- |
+| **RF-031** | El sistema debe permitir al **Catedrático titular** o al **Auxiliar** de la sección dividir una clase grabada en capítulos temáticos, definiendo título, marca de tiempo de inicio en segundos y orden de navegación. | Catedrático, Auxiliar |
+| **RF-032** | El sistema debe validar que la marca de tiempo de inicio de un capítulo sea un entero mayor o igual a **0** y estrictamente menor a la **duración total** de la grabación. | Sistema (Backend) |
+| **RF-033** | El sistema debe rechazar la creación de capítulos duplicados dentro de una misma clase, tanto por **orden** como por **marca de tiempo de inicio**. | Sistema (Backend) |
+| **RF-034** | El sistema debe permitir editar el título, la marca de tiempo y el orden de un capítulo existente, así como eliminarlo, conservando las restricciones de unicidad. | Catedrático, Auxiliar |
+| **RF-035** | La plataforma debe presentar al estudiante una **barra de reproducción segmentada** visualmente, con un marcador por capítulo posicionado proporcionalmente sobre la duración total de la clase. | Estudiante |
+| **RF-036** | El sistema debe ofrecer un **menú interactivo de salto rápido** que reposicione el reproductor en el segundo exacto de inicio del capítulo seleccionado, sin recargar el video. | Estudiante |
+| **RF-037** | El sistema debe eliminar automáticamente los capítulos asociados cuando se elimine la clase grabada, mediante **integridad referencial en cascada** en la base de datos. | Sistema (DB) |
+| **RF-038** | Las operaciones de gestión y consulta de capítulos deben exponerse internamente mediante **gRPC** sobre contratos Protocol Buffers, sin exposición REST directa del microservicio. | Sistema (Backend) |
+| **RF-039** | El panel de gestión debe mostrar la duración registrada de la clase y **bloquear el envío** de un capítulo cuyo tiempo de inicio la iguale o exceda, notificando la restricción antes de llegar al servidor. | Catedrático, Auxiliar |
+
+---
+
+## CU8: Repositorio de Material Adjunto y Recursos de Laboratorio
+
+| No. RF | Descripción | Actores Involucrados |
+| :--- | :--- | :--- |
+| **RF-040** | El sistema debe permitir al **Catedrático titular** o al **Auxiliar** de la sección adjuntar a una clase presentaciones, guías en PDF y código fuente de laboratorio. | Catedrático, Auxiliar |
+| **RF-041** | El sistema debe aceptar únicamente archivos cuya extensión pertenezca a una **lista blanca** (`.pdf`, `.zip`, `.py`, `.go`, `.sql`, `.md`, `.txt`, `.pptx`, `.docx`), rechazando cualquier otra antes de persistir el archivo. | Sistema (Backend) |
+| **RF-042** | El sistema debe verificar que el **tipo MIME** declarado del archivo corresponda a su extensión, bloqueando ejecutables o binarios disfrazados. | Sistema (Backend) |
+| **RF-043** | El sistema debe rechazar todo archivo que exceda el tamaño máximo permitido de **50 MB**. | Sistema (Backend) |
+| **RF-044** | El sistema debe **versionar automáticamente** los materiales: al subir un archivo con el mismo nombre original sobre la misma clase, se registra como una versión nueva incremental sin sobrescribir la anterior. | Catedrático, Auxiliar |
+| **RF-045** | El sistema debe permitir a cualquier usuario autenticado descargar el material adjunto de una clase, entregando el archivo con su **nombre original**. | Estudiante, Personal Académico |
+| **RF-046** | El sistema debe llevar un **contador de descargas por archivo**, incrementándolo en cada descarga efectiva como métrica de uso del recurso. | Sistema (DB) |
+| **RF-047** | El sistema debe almacenar el **binario del archivo en un volumen de disco dedicado** y persistir únicamente su metadata en la base de datos del catálogo, sin exponer nunca la ruta física al cliente. | Sistema (Backend) |
+| **RF-048** | El sistema debe permitir al Catedrático titular o al Auxiliar de la sección eliminar un material adjunto previamente publicado. | Catedrático, Auxiliar |
+| **RF-049** | El sistema debe aplicar la validación de extensión, tipo MIME y tamaño en **dos niveles independientes** (API Gateway y microservicio de catálogo), descartando el binario huérfano si la validación de negocio rechaza el archivo. | Sistema (Backend) |
+| **RF-050** | El sistema debe resolver la ruta de descarga verificando que el archivo quede **dentro del directorio de almacenamiento autorizado**, bloqueando intentos de recorrido de directorios (*path traversal*). | Sistema (Backend) |
 
 ---
 
@@ -111,6 +149,8 @@ Especificación cuantitativa de atributos de calidad. Se presentan los RNF organ
 | **RNF-01** | Tiempo de Respuesta (Caché) | Las consultas al catálogo y tendencias almacenadas en **Redis** deben responder en menos de **50ms**. |
 | **RNF-02** | Tiempo de Respuesta (API) | El API Gateway debe procesar y redirigir peticiones externas en un tiempo no mayor a **200ms** en condiciones normales. |
 | **RNF-03** | Latencia Interna | La comunicación *east-west* vía **gRPC** entre microservicios debe tener una latencia inferior a **10ms**. |
+| **RNF-17** | Latencia de Salto por Capítulo | El reposicionamiento del reproductor al seleccionar un capítulo debe ejecutarse en el **cliente**, sin una nueva petición al servidor, en menos de **200ms**. |
+| **RNF-19** | Consulta de Índice de Capítulos | La consulta del índice de capítulos de una clase debe resolverse en menos de **50ms**, apoyada en el índice único `(clase_id, orden)`. |
 
 ### 2. Escalabilidad y Capacidad (Scalability)
 | Código | Atributo de Calidad | Especificación Cuantitativa |
@@ -118,6 +158,7 @@ Especificación cuantitativa de atributos de calidad. Se presentan los RNF organ
 | **RNF-04** | Concurrencia de Usuarios | El sistema debe soportar al menos **5,000 estudiantes simultáneos** sin degradación de servicio durante periodos de exámenes. |
 | **RNF-05** | Escalabilidad de Contenedores | La infraestructura en la nube debe permitir el auto-escalado de nodos cuando el uso de CPU supere el **70%**. |
 | **RNF-06** | Ingesta de Datos | El microservicio en **Go** debe ser capaz de procesar al menos **1,000 eventos de checkpoint** por segundo. |
+| **RNF-18** | Desacople del Almacenamiento | El **0%** de los binarios de material adjunto debe residir en el motor relacional; la base de datos almacena exclusivamente metadata, permitiendo escalar el volumen de archivos de forma independiente a MySQL. |
 
 ### 3. Seguridad (Security)
 | Código | Atributo de Calidad | Especificación Cuantitativa |
@@ -125,18 +166,21 @@ Especificación cuantitativa de atributos de calidad. Se presentan los RNF organ
 | **RNF-07** | Restricción de Dominio | El sistema debe rechazar el 100% de los intentos de registro de dominios externos a `@ingenieria.usac.edu.gt`. |
 | **RNF-08** | Cifrado de Sesión | Todas las cookies de sesión deben tener los flags `HttpOnly` y `Secure` activados para prevenir ataques XSS/CSRF. |
 | **RNF-09** | Integridad de Datos | El uso de archivos **.env** es obligatorio; el 0% de las credenciales sensibles deben estar en el código fuente del repositorio. |
+| **RNF-16** | Filtrado de Carga de Archivos | El sistema debe rechazar el **100%** de los archivos cuya extensión o tipo MIME esté fuera de la lista blanca, sin dejar ningún binario persistido en disco. |
 
 ### 4. Disponibilidad y Tolerancia a Fallos (Availability)
 | Código | Atributo de Calidad | Especificación Cuantitativa |
 | :--- | :--- | :--- |
 | **RNF-10** | Disponibilidad (Uptime) | La plataforma desplegada en **GCP** debe garantizar una disponibilidad del **99.9%** mensual. |
 | **RNF-11** | Recuperación ante Fallos | En caso de caída de un contenedor, el orquestador debe reiniciar el servicio en menos de **30 segundos**. |
+| **RNF-20** | Degradación de la Detección de Duración | La detección automática de la duración del video debe abandonarse tras **8 segundos** sin respuesta y habilitar la captura manual, sin bloquear el formulario de creación de clases. |
 
 ### 5. Mantenibilidad y Portabilidad (Maintainability)
 | Código | Atributo de Calidad | Especificación Cuantitativa |
 | :--- | :--- | :--- |
 | **RNF-12** | Estándares de Código | El 100% del código debe seguir los principios **SOLID** y ser validado mediante revisiones de Pull Requests. |
 | **RNF-13** | Portabilidad | El sistema debe ser capaz de inicializarse en cualquier entorno (local o nube) en menos de **5 minutos** usando `docker-compose`. |
+| **RNF-15** | Verificación Unitaria | El **100%** de las reglas de negocio puras de la Fase 2 (validación de rangos de capítulos y validación de material adjunto) debe estar cubierto por pruebas unitarias en **Go, TypeScript y Python**, con **0 fallos** en la ejecución de las suites. |
 
 ### 6. Interoperabilidad
 | Código | Atributo de Calidad | Especificación Cuantitativa |
@@ -324,7 +368,7 @@ En esta sección se documentan los casos de uso expandidos, incluyendo diagramas
 | **Nombre del caso de uso** | **Sistema de Generación de Clases y Carga Masiva** |
 | **Actores** | Administrador de TI, Catedrático, Auxiliar, Base de Datos. |
 | **Propósito** | Centralizar, agilizar y delegar la creación de la estructura académica base, el alta individual o masiva de cursos, y la posterior asignación de docentes y estudiantes en la plataforma. |
-| **Visión General** | El microservicio desarrollado en **TypeScript** (encargado del catálogo de cursos y la gestión de roles) permite estructurar el ciclo académico. El Administrador de TI define escuelas, secciones y semestres (`CU6-6`), pudiendo crear cursos de forma individual (`CU6-1`) o en lote mediante archivos planos (`CU6-2`). Además, asocia el personal de cátedra (`CU6-3`), mientras que el Catedrático publica el contenido de las clases (`CU6-4`) y el Auxiliar matricula de forma manual a los estudiantes (`CU6-5`). |
+| **Visión General** | El microservicio desarrollado en **TypeScript** (encargado del catálogo de cursos y la gestión de roles) permite estructurar el ciclo académico. El Administrador de TI define escuelas, secciones y semestres (`CU6-6`), pudiendo crear cursos de forma individual (`CU6-1`) o en lote mediante archivos planos (`CU6-2`). Además, asocia el personal de cátedra (`CU6-3`), mientras que el Catedrático publica el contenido de las clases (`CU6-4`) y el Auxiliar matricula de forma manual a los estudiantes (`CU6-5`). Al publicar el contenido de una clase, el sistema además detecta automáticamente la duración real de la grabación a partir del enlace de video (`CU6-7`) y sincroniza el conjunto de etiquetas temáticas que alimentan el filtrado del catálogo (`CU6-8`). |
 | **Tipo** | Primario |
 | **Referencia** | Requerimiento 2: Gestión de Inscripción y permisos; Requerimiento 3: Catálogo, Búsqueda y Detalle de contenido. |
 | **Curso típico de eventos** | |
@@ -332,12 +376,78 @@ En esta sección se documentan los casos de uso expandidos, incluyendo diagramas
 | 1. El **Administrador de TI** inicia el proceso de configuración base de semestres, escuelas y secciones (`CU6-6`). | 2. El sistema valida los datos de la estructura e inserta la configuración jerárquica en la base de datos de catálogo. |
 | 3. El **Administrador de TI** selecciona la opción de carga masiva de cursos (`CU6-2`) y carga el archivo correspondiente. | 4. El sistema procesa el lote de datos y ejecuta de manera transaccional un **Procedimiento Almacenado** para dar de alta los cursos de forma masiva. |
 | 5. El **Administrador de TI** realiza la asignación de docentes y auxiliares a sus respectivos cursos (`CU6-3`). | 6. El sistema vincula las cuentas de los catedráticos y auxiliares a los códigos de curso en la base de datos transaccional. |
-| 7. El **Catedrático** ingresa al sistema y publica el contenido multimedia e informativo de una clase específica (`CU6-4`). | 8. El sistema registra la clase, asociando la grabación y la ficha técnica (unidad, tema y material de apoyo) para su posterior despliegue en el catálogo. |
-| 9. El **Auxiliar** gestiona la inscripción manual de estudiantes pendientes en la sección (`CU6-5`). | 10. El sistema matricula a los alumnos correspondientes y habilita de inmediato su acceso al contenido del curso. |
+| 7. El **Catedrático** ingresa el enlace de la grabación al publicar el contenido de una clase específica (`CU6-4`). | 8. El sistema ejecuta **Detectar Duración de la Grabación (`CU6-7`)** y autocompleta el campo correspondiente, habilitando su captura manual si el video es privado o no responde. |
+| 9. El **Catedrático** registra las etiquetas temáticas de la clase y confirma la publicación. | 10. El sistema ejecuta **Sincronizar Etiquetas de la Clase (`CU6-8`)**, normalizando los nombres y reutilizando las etiquetas ya existentes, y registra la clase con su ficha técnica (unidad, tema y material de apoyo) para su posterior despliegue en el catálogo. |
+| 11. El **Auxiliar** gestiona la inscripción manual de estudiantes pendientes en la sección (`CU6-5`). | 12. El sistema matricula a los alumnos correspondientes y habilita de inmediato su acceso al contenido del curso. |
 | **Cursos Alternativos** | |
 | **Excepción 1a (Formato de archivo inválido)** | Si el archivo de carga masiva de cursos tiene un formato corrupto o campos obligatorios vacíos, el sistema interrumpe la carga, aplica un rollback transaccional para mantener la consistencia de los datos y reporta los errores de validación en pantalla. |
 | **Excepción 2a (Duplicidad en asignación docente)** | Si el sistema detecta que el catedrático o el auxiliar ya cuenta con una asignación activa en el mismo curso, sección y semestre, bloquea la inserción en la base de datos para evitar conflictos lógicos y notifica el error de duplicidad. |
+| **Excepción 3a (Duración no detectable)** | Si el video es privado, ha sido eliminado o no responde dentro del tiempo de espera, el sistema notifica la situación y permite continuar con la duración ingresada manualmente, sin bloquear la publicación de la clase. |
 
+
+---
+---
+
+* CDU-7: Segmentación de Clases por Capítulos Temáticos
+
+![CDU7](img/CDU-7Expandido.png)
+
+### **Descripción**
+
+| Campo | Descripción |
+| :--- | :--- |
+| **Identificador caso de uso** | **CU7** |
+| **Nombre del caso de uso** | **Segmentación de Clases por Capítulos Temáticos (Video Chapters)** |
+| **Actores** | Catedrático, Auxiliar, Estudiante, Base de Datos (Catálogo). |
+| **Propósito** | Permitir que el personal académico divida una grabación extensa en bloques temáticos con marca de tiempo, para que el estudiante localice y repase directamente el tema que necesita sin recorrer el video completo. |
+| **Visión General** | El microservicio de **TypeScript** persiste los capítulos en la base de datos del catálogo, aplicando una regla de negocio pura que valida el rango de la marca de tiempo contra la duración de la grabación y contra los capítulos ya existentes. El panel de gestión anticipa esa misma restricción en el cliente, y el reproductor consume el índice ordenado para dibujar una barra segmentada y un menú de salto rápido que reposiciona el video en el segundo exacto. |
+| **Tipo** | Primario |
+| **Referencia** | Fase 2 — Alcance 2: Segmentación por capítulos y temas (Video Chapter). |
+| **Curso típico de eventos** | |
+| **Acciones del usuario (Sistemas Externos)** | **Respuesta del Sistema** |
+| 1. El **Catedrático** o **Auxiliar** abre una clase en el panel de gestión y solicita **Crear Capítulo Temático (`CU7-1`)**. | 2. El sistema muestra la duración registrada de la grabación como límite superior, resuelve la sección a la que pertenece la clase y ejecuta **Verificar Permiso de Gestión sobre la Sección (`CU7-5`)**. |
+| 3. El usuario ingresa el título del bloque, la marca de tiempo de inicio y el orden de navegación. | 4. El sistema ejecuta **Validar Rango de Marca de Tiempo (`CU7-2`)**, contrastando el valor contra la duración total de la grabación y contra los capítulos ya registrados. |
+| | 5. El sistema persiste el capítulo en la base de datos del catálogo y retorna el identificador asignado. |
+| 6. El usuario corrige el título o reordena un capítulo existente (`CU7-3`) o lo elimina (`CU7-4`). | 7. El sistema revalida el rango excluyendo el propio capítulo del control de duplicados y actualiza o elimina el registro de forma definitiva. |
+| 8. El **Estudiante** abre la clase en el reproductor. | 9. El sistema entrega el índice de capítulos ordenado y el cliente ejecuta **Renderizar Barra de Reproducción Segmentada (`CU7-7`)**, ubicando cada marcador de forma proporcional a la duración. |
+| 10. El **Estudiante** selecciona un tema del menú interactivo. | 11. El sistema ejecuta **Saltar al Capítulo Seleccionado (`CU7-8`)**, reposicionando el reproductor en el segundo exacto de inicio sin recargar el video ni consultar nuevamente al servidor. |
+| **Cursos Alternativos** | |
+| **Excepción 1a (Sin permiso sobre la sección)** | Si el solicitante no es el catedrático titular ni un auxiliar de la sección a la que pertenece la clase, el sistema rechaza la operación y no realiza ninguna escritura en la base de datos. |
+| **Excepción 2a (Marca de tiempo inválida o duplicada)** | Si el tiempo de inicio es negativo, iguala o supera la duración de la grabación, o coincide con el de otro capítulo —o si el orden ya está ocupado—, el sistema aborta la operación e informa el motivo específico; el panel de gestión anticipa esta restricción deshabilitando el envío, y la restricción de unicidad en la base de datos actúa como última barrera de integridad. |
+| **Excepción 3a (Clase sin duración registrada)** | Si la grabación no tiene duración registrada (caso de clases importadas por carga masiva CSV), el sistema omite la validación de límite superior y acepta el capítulo, para no bloquear la segmentación del acervo histórico. |
+
+---
+---
+
+* CDU-8: Repositorio de Material Adjunto y Recursos de Laboratorio
+
+![CDU8](img/CDU-8Expandido.png)
+
+### **Descripción**
+
+| Campo | Descripción |
+| :--- | :--- |
+| **Identificador caso de uso** | **CU8** |
+| **Nombre del caso de uso** | **Repositorio de Material Adjunto y Recursos de Laboratorio** |
+| **Actores** | Catedrático, Auxiliar, Estudiante, Personal Académico, Almacenamiento de Archivos, Base de Datos (Catálogo). |
+| **Propósito** | Centralizar la publicación, el versionado y la descarga controlada del material de apoyo de cada clase (presentaciones, guías en PDF y código fuente de laboratorio), midiendo su uso real. |
+| **Visión General** | El **API Gateway** recibe el archivo por carga multiparte, aplica una primera barrera de extensiones y tamaño, y lo almacena en un volumen de disco dedicado; únicamente la **metadata** viaja por **gRPC** hacia el microservicio de **TypeScript**, que revalida extensión, tipo MIME y tamaño como fuente de verdad de negocio, calcula la versión del archivo y la persiste. El binario nunca ingresa al motor relacional ni al canal gRPC, y su ruta física jamás se expone al cliente. |
+| **Tipo** | Primario |
+| **Referencia** | Fase 2 — Alcance 3: Repositorio de Material Adjunto y Recursos de laboratorio. |
+| **Curso típico de eventos** | |
+| **Acciones del usuario (Sistemas Externos)** | **Respuesta del Sistema** |
+| 1. El **Catedrático** o **Auxiliar** selecciona un archivo y solicita **Subir Material Adjunto (`CU8-1`)**. | 2. El **API Gateway** ejecuta la primera instancia de **Validar Extensión y Tipo MIME (`CU8-4`)** y aplica el límite de tamaño, rechazando el archivo antes de completar la escritura en disco. |
+| | 3. El sistema almacena el binario en el volumen de archivos con un nombre único y transmite únicamente la metadata al microservicio de catálogo. |
+| | 4. El microservicio ejecuta **Verificar Permiso de Gestión sobre la Sección (`CU8-7`)** y revalida extensión, tipo MIME y tamaño como fuente de verdad de negocio. |
+| | 5. El sistema ejecuta **Versionar Automáticamente el Archivo (`CU8-2`)**, consultando la última versión registrada para ese nombre en esa clase y asignando la siguiente, sin sobrescribir el material previo. |
+| 6. El **Estudiante** abre la ficha técnica de la clase y consulta **Listar Material de la Clase (`CU8-8`)**. | 7. El sistema devuelve la metadata de cada recurso —nombre, extensión, tamaño y versión— omitiendo deliberadamente la ruta física de almacenamiento. |
+| 8. El **Estudiante** solicita **Descargar Material Adjunto (`CU8-3`)**. | 9. El sistema ejecuta **Registrar Métrica de Descarga (`CU8-5`)**, incrementa el contador del archivo, resuelve la ruta verificando que permanezca dentro del directorio autorizado y entrega el archivo con su nombre original. |
+| 10. El **Catedrático** o **Auxiliar** retira un recurso obsoleto (`CU8-6`). | 11. El sistema verifica nuevamente el permiso sobre la sección y elimina el registro de metadata del repositorio. |
+| **Cursos Alternativos** | |
+| **Excepción 1a (Extensión o tipo MIME no permitido)** | Si el archivo no pertenece a la lista blanca o su tipo MIME no corresponde a su extensión, el sistema interrumpe la carga e informa el motivo; si el rechazo ocurre en la validación de negocio, el gateway elimina el binario huérfano del disco para no dejar residuos. |
+| **Excepción 2a (Archivo excede el tamaño máximo)** | Si el archivo supera los 50 MB, el sistema aborta la transferencia antes de completarla y notifica el límite permitido, evitando saturar el volumen de almacenamiento. |
+| **Excepción 3a (Ruta de almacenamiento inválida)** | Si la ruta resuelta para la descarga quedara fuera del directorio autorizado, el sistema bloquea la entrega del archivo, impidiendo el acceso a rutas ajenas al repositorio. |
+| **Excepción 4a (Servicio de catálogo no disponible)** | Si el microservicio de catálogo no responde durante el registro, el sistema elimina el binario ya escrito en disco e informa la indisponibilidad, garantizando que no queden archivos sin metadata asociada. |
 
 
 ---
@@ -383,23 +493,23 @@ Cuatro bases de datos principales, aplicando el patrón Database per Microservic
 ### Microservicio de analitica
 Este microservicio, desarrollado en **Python**, se encarga de procesar y analizar los datos de interacción de los usuarios con la plataforma, generando métricas de tendencias, rankings y recomendaciones académicas. La base de datos asociada almacena información histórica de visualización, calificaciones y preferencias de los estudiantes.
 
-![Relacional1](img/Vista_analitics.png)
+![Relacional1](img/Vista_analitics_2.png)
 
 ### Microservicio de catalogo
 Este microservicio, desarrollado en **TypeScript**, gestiona el catálogo de cursos y clases grabadas, incluyendo la estructura académica, la información de los docentes y los recursos asociados. La base de datos correspondiente contiene tablas relacionales que representan escuelas, secciones, semestres, cursos y clases.
 
-![Relacional1](img/Vista_catalog.png)
+![Relacional1](img/Vista_catalog_2.png)
 
 ### Microservicio de Identificación y permisos (RBAC)
 Aca se encuentra el microservicio encargado de la autenticación y autorización de los usuarios, implementando un control de acceso basado en roles (RBAC). La base de datos asociada almacena información de cuentas institucionales, roles asignados y auditorías de cambios en permisos.
 
-![Relacional1](img/Vista_identity_catalog.png)
+![Relacional1](img/Vista_identity_catalog_2.png)
 
 
 ### Microservicio de reproducción y control de avance (Checkpoints)
 En este microservicio, desarrollado en **Go**, se encarga de gestionar la reproducción de las clases grabadas y el registro del progreso de visualización mediante checkpoints. La base de datos correspondiente almacena información detallada sobre el avance de los estudiantes, incluyendo marcas de tiempo precisas y la relación con la jerarquía académica (Unidad/Tema).
 
-![Relacional1](img/Vista_playback.png)
+![Relacional1](img/Vista_playback_2.png)
 
 ---
 ---
@@ -462,6 +572,95 @@ En el apartado de **Mis Secciones** el auxiliar puede ver únicamente las seccio
 En el apartado de **Mis Clases** el estudiante puede ver únicamente las secciones en las que está matriculado, con la opción de ver las grabaciones, consultar el avance y recibir notificaciones.
 
 ![Relacional1](img/AsignacionEstudiente.png)
+
+---
+---
+
+# Diseño UI/UX Fase 2 (Quetxal TV) — Mockups Nuevos
+Esta sección documenta los wireframes/mockups de las 5 funcionalidades nuevas incorporadas en el **Proyecto Fase 2**.
+
+## A. Foro de Dudas anclado al minuto exacto
+Permite a los estudiantes formular preguntas ancladas a un instante exacto del video mientras lo reproducen. Las dudas quedan marcadas sobre la barra de progreso, se organizan en hilos de respuesta visibles para el resto de la comunidad del curso, y el catedrático o auxiliar puede responder y marcar la respuesta correcta como verificada.
+
+* A1 — Reproductor con marcadores de dudas (Estudiante)
+
+![A1](img/Fase2_A1_ReproductorDudas.png)
+
+* A2 — Modal "Nueva duda" (Estudiante)
+
+![A2](img/Fase2_A2_ModalNuevaDuda.png)
+
+* A3 — Panel del hilo de dudas (Estudiante/Catedrático/Auxiliar)
+
+![A3](img/Fase2_A3_HiloDudas.png)
+
+* A4 — Formulario de respuesta (Catedrático/Auxiliar/Estudiante)
+
+![A4](img/Fase2_A4_FormularioRespuesta.png)
+
+## B. Cuaderno de Apuntes Markdown con Marcadores de Tiempo
+Ofrece al estudiante un editor de notas en formato Markdown, integrado junto al reproductor, en el que puede insertar marcas de tiempo vinculadas al video para saltar directamente al punto exacto de la grabación al revisar el apunte. Los apuntes se guardan por clase y curso, y pueden exportarse a PDF o Markdown.
+
+* B1 — Panel lateral de apuntes (Estudiante)
+
+![B1](img/Fase2_B1_PanelApuntes.png)
+
+* B2 — Inserción de marca de tiempo (Estudiante)
+
+![B2](img/Fase2_B2_InsertarMarca.png)
+
+* B3 — Listado "Mis Apuntes" (Estudiante)
+
+![B3](img/Fase2_B3_MisApuntes.png)
+
+* B4 — Menú de exportación (Estudiante)
+
+![B4](img/Fase2_B4_MenuExportar.png)
+
+## C. Segmentación por Capítulos (Video Chapters)
+Permite al catedrático o auxiliar dividir una clase grabada en capítulos temáticos con título y tiempo de inicio. El estudiante ve la barra de progreso segmentada por capítulo y puede saltar entre ellos desde un índice de navegación.
+
+* C1 — Reproductor con barra segmentada + índice de capítulos (Estudiante)
+
+![C1](img/Fase2_C1_ReproductorCapitulos.png)
+
+* C2 — Panel de gestión de capítulos (Catedrático/Auxiliar)
+
+![C2](img/Fase2_C2_GestionCapitulos.png)
+
+## D. Repositorio de Material Adjunto
+Permite al catedrático o auxiliar publicar material de apoyo (presentaciones, guías, código de laboratorio) asociado a una clase, con control de versiones y validación de tipo de archivo. Los estudiantes pueden consultar y descargar el material desde la vista de la clase.
+
+* D1 — Lista de material adjunto en la vista de clase (Estudiante)
+
+![D1](img/Fase2_D1_ListaMaterial.png)
+
+* D2 — Panel de carga/gestión de materiales (Catedrático/Auxiliar)
+
+![D2](img/Fase2_D2_GestionMaterial.png)
+
+## E. Playlists de Repaso
+Permite al estudiante organizar clases y fragmentos de interés en listas de reproducción personalizadas, ya sea para repaso individual (privadas) o para compartir con otros compañeros mediante un enlace (públicas).
+
+* E1 — Vista "Mis Playlists" (Estudiante)
+
+![E1](img/Fase2_E1_MisPlaylists.png)
+
+* E2 — Modal "Crear/editar playlist" (Estudiante)
+
+![E2](img/Fase2_E2_CrearPlaylist.png)
+
+* E3 — Detalle de una playlist (Estudiante)
+
+![E3](img/Fase2_E3_DetallePlaylist.png)
+
+* E4 — Selector "Agregar a playlist" (Estudiante)
+
+![E4](img/Fase2_E4_AgregarAPlaylist.png)
+
+* E5 — Vista pública de playlist compartida (visitante)
+
+![E5](img/Fase2_E5_PlaylistPublica.png)
 
 ---
 ---
