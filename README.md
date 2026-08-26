@@ -98,6 +98,43 @@ Listado formal, numerado y priorizado de todas las funciones de la plataforma.
 | **RF-025** | El sistema debe permitir la creación y publicación del contenido detallado de las clases (grabaciones, recursos, etc.). | Catedrático |
 | **RF-026** | El sistema debe permitir la asignación y matriculación manual de estudiantes a un curso específico. | Auxiliar |
 | **RF-027** | El sistema debe permitir definir la estructura académica base mediante la creación de Escuelas, Secciones y Semestres. | Administrador de TI |
+| **RF-028** | El sistema debe permitir al Catedrático titular asignar **etiquetas temáticas** a una clase al momento de crearla o editarla, para alimentar el filtrado por Temas del catálogo (RF-006). | Catedrático |
+| **RF-029** | El sistema debe **normalizar y deduplicar** las etiquetas recibidas, descartando espacios sobrantes y valores vacíos, y reutilizar las ya registradas en el catálogo general de etiquetas sin generar duplicados. | Sistema (DB) |
+| **RF-030** | El sistema debe **detectar automáticamente la duración real** de la grabación a partir del enlace de video proporcionado, autocompletando el campo correspondiente y permitiendo su captura manual cuando la detección no sea posible. | Catedrático, Sistema (Backend) |
+
+---
+
+## CU7: Segmentación de Clases por Capítulos Temáticos (Video Chapters)
+
+| No. RF | Descripción | Actores Involucrados |
+| :--- | :--- | :--- |
+| **RF-031** | El sistema debe permitir al **Catedrático titular** o al **Auxiliar** de la sección dividir una clase grabada en capítulos temáticos, definiendo título, marca de tiempo de inicio en segundos y orden de navegación. | Catedrático, Auxiliar |
+| **RF-032** | El sistema debe validar que la marca de tiempo de inicio de un capítulo sea un entero mayor o igual a **0** y estrictamente menor a la **duración total** de la grabación. | Sistema (Backend) |
+| **RF-033** | El sistema debe rechazar la creación de capítulos duplicados dentro de una misma clase, tanto por **orden** como por **marca de tiempo de inicio**. | Sistema (Backend) |
+| **RF-034** | El sistema debe permitir editar el título, la marca de tiempo y el orden de un capítulo existente, así como eliminarlo, conservando las restricciones de unicidad. | Catedrático, Auxiliar |
+| **RF-035** | La plataforma debe presentar al estudiante una **barra de reproducción segmentada** visualmente, con un marcador por capítulo posicionado proporcionalmente sobre la duración total de la clase. | Estudiante |
+| **RF-036** | El sistema debe ofrecer un **menú interactivo de salto rápido** que reposicione el reproductor en el segundo exacto de inicio del capítulo seleccionado, sin recargar el video. | Estudiante |
+| **RF-037** | El sistema debe eliminar automáticamente los capítulos asociados cuando se elimine la clase grabada, mediante **integridad referencial en cascada** en la base de datos. | Sistema (DB) |
+| **RF-038** | Las operaciones de gestión y consulta de capítulos deben exponerse internamente mediante **gRPC** sobre contratos Protocol Buffers, sin exposición REST directa del microservicio. | Sistema (Backend) |
+| **RF-039** | El panel de gestión debe mostrar la duración registrada de la clase y **bloquear el envío** de un capítulo cuyo tiempo de inicio la iguale o exceda, notificando la restricción antes de llegar al servidor. | Catedrático, Auxiliar |
+
+---
+
+## CU8: Repositorio de Material Adjunto y Recursos de Laboratorio
+
+| No. RF | Descripción | Actores Involucrados |
+| :--- | :--- | :--- |
+| **RF-040** | El sistema debe permitir al **Catedrático titular** o al **Auxiliar** de la sección adjuntar a una clase presentaciones, guías en PDF y código fuente de laboratorio. | Catedrático, Auxiliar |
+| **RF-041** | El sistema debe aceptar únicamente archivos cuya extensión pertenezca a una **lista blanca** (`.pdf`, `.zip`, `.py`, `.go`, `.sql`, `.md`, `.txt`, `.pptx`, `.docx`), rechazando cualquier otra antes de persistir el archivo. | Sistema (Backend) |
+| **RF-042** | El sistema debe verificar que el **tipo MIME** declarado del archivo corresponda a su extensión, bloqueando ejecutables o binarios disfrazados. | Sistema (Backend) |
+| **RF-043** | El sistema debe rechazar todo archivo que exceda el tamaño máximo permitido de **50 MB**. | Sistema (Backend) |
+| **RF-044** | El sistema debe **versionar automáticamente** los materiales: al subir un archivo con el mismo nombre original sobre la misma clase, se registra como una versión nueva incremental sin sobrescribir la anterior. | Catedrático, Auxiliar |
+| **RF-045** | El sistema debe permitir a cualquier usuario autenticado descargar el material adjunto de una clase, entregando el archivo con su **nombre original**. | Estudiante, Personal Académico |
+| **RF-046** | El sistema debe llevar un **contador de descargas por archivo**, incrementándolo en cada descarga efectiva como métrica de uso del recurso. | Sistema (DB) |
+| **RF-047** | El sistema debe almacenar el **binario del archivo en un volumen de disco dedicado** y persistir únicamente su metadata en la base de datos del catálogo, sin exponer nunca la ruta física al cliente. | Sistema (Backend) |
+| **RF-048** | El sistema debe permitir al Catedrático titular o al Auxiliar de la sección eliminar un material adjunto previamente publicado. | Catedrático, Auxiliar |
+| **RF-049** | El sistema debe aplicar la validación de extensión, tipo MIME y tamaño en **dos niveles independientes** (API Gateway y microservicio de catálogo), descartando el binario huérfano si la validación de negocio rechaza el archivo. | Sistema (Backend) |
+| **RF-050** | El sistema debe resolver la ruta de descarga verificando que el archivo quede **dentro del directorio de almacenamiento autorizado**, bloqueando intentos de recorrido de directorios (*path traversal*). | Sistema (Backend) |
 
 ---
 
@@ -111,6 +148,8 @@ Especificación cuantitativa de atributos de calidad. Se presentan los RNF organ
 | **RNF-01** | Tiempo de Respuesta (Caché) | Las consultas al catálogo y tendencias almacenadas en **Redis** deben responder en menos de **50ms**. |
 | **RNF-02** | Tiempo de Respuesta (API) | El API Gateway debe procesar y redirigir peticiones externas en un tiempo no mayor a **200ms** en condiciones normales. |
 | **RNF-03** | Latencia Interna | La comunicación *east-west* vía **gRPC** entre microservicios debe tener una latencia inferior a **10ms**. |
+| **RNF-17** | Latencia de Salto por Capítulo | El reposicionamiento del reproductor al seleccionar un capítulo debe ejecutarse en el **cliente**, sin una nueva petición al servidor, en menos de **200ms**. |
+| **RNF-19** | Consulta de Índice de Capítulos | La consulta del índice de capítulos de una clase debe resolverse en menos de **50ms**, apoyada en el índice único `(clase_id, orden)`. |
 
 ### 2. Escalabilidad y Capacidad (Scalability)
 | Código | Atributo de Calidad | Especificación Cuantitativa |
@@ -118,6 +157,7 @@ Especificación cuantitativa de atributos de calidad. Se presentan los RNF organ
 | **RNF-04** | Concurrencia de Usuarios | El sistema debe soportar al menos **5,000 estudiantes simultáneos** sin degradación de servicio durante periodos de exámenes. |
 | **RNF-05** | Escalabilidad de Contenedores | La infraestructura en la nube debe permitir el auto-escalado de nodos cuando el uso de CPU supere el **70%**. |
 | **RNF-06** | Ingesta de Datos | El microservicio en **Go** debe ser capaz de procesar al menos **1,000 eventos de checkpoint** por segundo. |
+| **RNF-18** | Desacople del Almacenamiento | El **0%** de los binarios de material adjunto debe residir en el motor relacional; la base de datos almacena exclusivamente metadata, permitiendo escalar el volumen de archivos de forma independiente a MySQL. |
 
 ### 3. Seguridad (Security)
 | Código | Atributo de Calidad | Especificación Cuantitativa |
@@ -125,18 +165,21 @@ Especificación cuantitativa de atributos de calidad. Se presentan los RNF organ
 | **RNF-07** | Restricción de Dominio | El sistema debe rechazar el 100% de los intentos de registro de dominios externos a `@ingenieria.usac.edu.gt`. |
 | **RNF-08** | Cifrado de Sesión | Todas las cookies de sesión deben tener los flags `HttpOnly` y `Secure` activados para prevenir ataques XSS/CSRF. |
 | **RNF-09** | Integridad de Datos | El uso de archivos **.env** es obligatorio; el 0% de las credenciales sensibles deben estar en el código fuente del repositorio. |
+| **RNF-16** | Filtrado de Carga de Archivos | El sistema debe rechazar el **100%** de los archivos cuya extensión o tipo MIME esté fuera de la lista blanca, sin dejar ningún binario persistido en disco. |
 
 ### 4. Disponibilidad y Tolerancia a Fallos (Availability)
 | Código | Atributo de Calidad | Especificación Cuantitativa |
 | :--- | :--- | :--- |
 | **RNF-10** | Disponibilidad (Uptime) | La plataforma desplegada en **GCP** debe garantizar una disponibilidad del **99.9%** mensual. |
 | **RNF-11** | Recuperación ante Fallos | En caso de caída de un contenedor, el orquestador debe reiniciar el servicio en menos de **30 segundos**. |
+| **RNF-20** | Degradación de la Detección de Duración | La detección automática de la duración del video debe abandonarse tras **8 segundos** sin respuesta y habilitar la captura manual, sin bloquear el formulario de creación de clases. |
 
 ### 5. Mantenibilidad y Portabilidad (Maintainability)
 | Código | Atributo de Calidad | Especificación Cuantitativa |
 | :--- | :--- | :--- |
 | **RNF-12** | Estándares de Código | El 100% del código debe seguir los principios **SOLID** y ser validado mediante revisiones de Pull Requests. |
 | **RNF-13** | Portabilidad | El sistema debe ser capaz de inicializarse en cualquier entorno (local o nube) en menos de **5 minutos** usando `docker-compose`. |
+| **RNF-15** | Verificación Unitaria | El **100%** de las reglas de negocio puras de la Fase 2 (validación de rangos de capítulos y validación de material adjunto) debe estar cubierto por pruebas unitarias en **Go, TypeScript y Python**, con **0 fallos** en la ejecución de las suites. |
 
 ### 6. Interoperabilidad
 | Código | Atributo de Calidad | Especificación Cuantitativa |
