@@ -5,7 +5,8 @@
 4. Vista de Arquitectura (Modelo 4+1 vistas de Krutchten)
 5. Diseño del Modelado de Datos
 6. Diseño UI/UX (Mockups)
-7. Conclusiones
+7. Diseño UI/UX Fase 2 (Quetxal TV) — Mockups Nuevos
+8. Conclusiones
 
 ## Introducción
 El presente documento describe el análisis y diseño de la plataforma **YoUSAC**, una solución orientada a mejorar el acceso a clases grabadas dentro del entorno académico. El objetivo principal es modelar de forma estructurada los requisitos, procesos, componentes y flujos de interacción del sistema, para garantizar una arquitectura coherente, escalable y alineada con las necesidades de estudiantes, docentes y personal administrativo.
@@ -426,23 +427,23 @@ Cuatro bases de datos principales, aplicando el patrón Database per Microservic
 ### Microservicio de analitica
 Este microservicio, desarrollado en **Python**, se encarga de procesar y analizar los datos de interacción de los usuarios con la plataforma, generando métricas de tendencias, rankings y recomendaciones académicas. La base de datos asociada almacena información histórica de visualización, calificaciones y preferencias de los estudiantes.
 
-![Relacional1](img/Vista_analitics.png)
+![Relacional1](img/Vista_analitics_2.png)
 
 ### Microservicio de catalogo
 Este microservicio, desarrollado en **TypeScript**, gestiona el catálogo de cursos y clases grabadas, incluyendo la estructura académica, la información de los docentes y los recursos asociados. La base de datos correspondiente contiene tablas relacionales que representan escuelas, secciones, semestres, cursos y clases.
 
-![Relacional1](img/Vista_catalog.png)
+![Relacional1](img/Vista_catalog_2.png)
 
 ### Microservicio de Identificación y permisos (RBAC)
 Aca se encuentra el microservicio encargado de la autenticación y autorización de los usuarios, implementando un control de acceso basado en roles (RBAC). La base de datos asociada almacena información de cuentas institucionales, roles asignados y auditorías de cambios en permisos.
 
-![Relacional1](img/Vista_identity_catalog.png)
+![Relacional1](img/Vista_identity_catalog_2.png)
 
 
 ### Microservicio de reproducción y control de avance (Checkpoints)
 En este microservicio, desarrollado en **Go**, se encarga de gestionar la reproducción de las clases grabadas y el registro del progreso de visualización mediante checkpoints. La base de datos correspondiente almacena información detallada sobre el avance de los estudiantes, incluyendo marcas de tiempo precisas y la relación con la jerarquía académica (Unidad/Tema).
 
-![Relacional1](img/Vista_playback.png)
+![Relacional1](img/Vista_playback_2.png)
 
 ---
 ---
@@ -505,6 +506,95 @@ En el apartado de **Mis Secciones** el auxiliar puede ver únicamente las seccio
 En el apartado de **Mis Clases** el estudiante puede ver únicamente las secciones en las que está matriculado, con la opción de ver las grabaciones, consultar el avance y recibir notificaciones.
 
 ![Relacional1](img/AsignacionEstudiente.png)
+
+---
+---
+
+# Diseño UI/UX Fase 2 (Quetxal TV) — Mockups Nuevos
+Esta sección documenta los wireframes/mockups de las 5 funcionalidades nuevas incorporadas en el **Proyecto Fase 2**.
+
+## A. Foro de Dudas anclado al minuto exacto
+Permite a los estudiantes formular preguntas ancladas a un instante exacto del video mientras lo reproducen. Las dudas quedan marcadas sobre la barra de progreso, se organizan en hilos de respuesta visibles para el resto de la comunidad del curso, y el catedrático o auxiliar puede responder y marcar la respuesta correcta como verificada.
+
+* A1 — Reproductor con marcadores de dudas (Estudiante)
+
+![A1](img/Fase2_A1_ReproductorDudas.png)
+
+* A2 — Modal "Nueva duda" (Estudiante)
+
+![A2](img/Fase2_A2_ModalNuevaDuda.png)
+
+* A3 — Panel del hilo de dudas (Estudiante/Catedrático/Auxiliar)
+
+![A3](img/Fase2_A3_HiloDudas.png)
+
+* A4 — Formulario de respuesta (Catedrático/Auxiliar/Estudiante)
+
+![A4](img/Fase2_A4_FormularioRespuesta.png)
+
+## B. Cuaderno de Apuntes Markdown con Marcadores de Tiempo
+Ofrece al estudiante un editor de notas en formato Markdown, integrado junto al reproductor, en el que puede insertar marcas de tiempo vinculadas al video para saltar directamente al punto exacto de la grabación al revisar el apunte. Los apuntes se guardan por clase y curso, y pueden exportarse a PDF o Markdown.
+
+* B1 — Panel lateral de apuntes (Estudiante)
+
+![B1](img/Fase2_B1_PanelApuntes.png)
+
+* B2 — Inserción de marca de tiempo (Estudiante)
+
+![B2](img/Fase2_B2_InsertarMarca.png)
+
+* B3 — Listado "Mis Apuntes" (Estudiante)
+
+![B3](img/Fase2_B3_MisApuntes.png)
+
+* B4 — Menú de exportación (Estudiante)
+
+![B4](img/Fase2_B4_MenuExportar.png)
+
+## C. Segmentación por Capítulos (Video Chapters)
+Permite al catedrático o auxiliar dividir una clase grabada en capítulos temáticos con título y tiempo de inicio. El estudiante ve la barra de progreso segmentada por capítulo y puede saltar entre ellos desde un índice de navegación.
+
+* C1 — Reproductor con barra segmentada + índice de capítulos (Estudiante)
+
+![C1](img/Fase2_C1_ReproductorCapitulos.png)
+
+* C2 — Panel de gestión de capítulos (Catedrático/Auxiliar)
+
+![C2](img/Fase2_C2_GestionCapitulos.png)
+
+## D. Repositorio de Material Adjunto
+Permite al catedrático o auxiliar publicar material de apoyo (presentaciones, guías, código de laboratorio) asociado a una clase, con control de versiones y validación de tipo de archivo. Los estudiantes pueden consultar y descargar el material desde la vista de la clase.
+
+* D1 — Lista de material adjunto en la vista de clase (Estudiante)
+
+![D1](img/Fase2_D1_ListaMaterial.png)
+
+* D2 — Panel de carga/gestión de materiales (Catedrático/Auxiliar)
+
+![D2](img/Fase2_D2_GestionMaterial.png)
+
+## E. Playlists de Repaso
+Permite al estudiante organizar clases y fragmentos de interés en listas de reproducción personalizadas, ya sea para repaso individual (privadas) o para compartir con otros compañeros mediante un enlace (públicas).
+
+* E1 — Vista "Mis Playlists" (Estudiante)
+
+![E1](img/Fase2_E1_MisPlaylists.png)
+
+* E2 — Modal "Crear/editar playlist" (Estudiante)
+
+![E2](img/Fase2_E2_CrearPlaylist.png)
+
+* E3 — Detalle de una playlist (Estudiante)
+
+![E3](img/Fase2_E3_DetallePlaylist.png)
+
+* E4 — Selector "Agregar a playlist" (Estudiante)
+
+![E4](img/Fase2_E4_AgregarAPlaylist.png)
+
+* E5 — Vista pública de playlist compartida (visitante)
+
+![E5](img/Fase2_E5_PlaylistPublica.png)
 
 ---
 ---
