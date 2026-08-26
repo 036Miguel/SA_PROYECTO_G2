@@ -51,3 +51,15 @@ describe('validateChapterTimeRange', () => {
     expect(result.valid).toBe(true);
   });
 });
+
+
+/*
+Tiempo válido              → ✓
+Tiempo negativo            → ✗
+Tiempo decimal             → ✗
+Tiempo >= duración         → ✗
+Orden duplicado            → ✗
+Tiempo duplicado           → ✗
+Editar capítulo existente  → ✓
+Duración desconocida       → ✓
+*/
