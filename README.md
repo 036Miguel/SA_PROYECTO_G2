@@ -458,27 +458,35 @@ Documentación completa de las 5 vistas: Vista Lógica, Vista de Procesos,  Vist
 
 * CDU-1: Gestión de Identidad y Permisos (RBAC)
 
-![CDU1](img/Modelo4+1Vistas-CDU1.svg)
+![CDU1](img/Modelo4+1VistasCDU1.svg)
 
 * CDU-2: Exploración y Visualización de Clases (VOD)
 
-![CDU2](img/Modelo4+1Vistas-CDU2.svg)
+![CDU2](img/Modelo4+1VistasCDU2.svg)
 
 * CDU-3: Control de Avance y Checkpoints
 
-![CDU3](img/Modelo4+1Vistas-CDU3.svg)
+![CDU3](img/Modelo4+1VistasCDU3.svg)
 
 * CDU-4: Analítica de Tendencias y Recomendaciones
 
-![CDU4](img/Modelo4+1Vistas-CDU4.svg)
+![CDU4](img/Modelo4+1VistasCDU4.svg)
 
 * CDU-5: Sistema de Notificaciones Automáticas
 
-![CDU5](img/Modelo4+1Vistas-CDU5.svg)
+![CDU5](img/Modelo4+1VistasCDU5.svg)
 
 * CDU-6: Sistema de Generación de Clases y Carga Masiva
 
-![CDU6](img/Modelo4+1Vistas-CDU6.svg)
+![CDU6](img/Modelo4+1VistasCDU6.svg)
+
+* CDU-7: Segmentación de Clases por Capítulos Temáticos
+
+![CDU7](img/Modelo4+1VistasCDU7.svg)
+
+* CDU-8: Repositorio de Material Adjunto y Recursos de Laboratorio
+
+![CDU8](img/Modelo4+1VistasCDU8.svg)
 
 
 ---
