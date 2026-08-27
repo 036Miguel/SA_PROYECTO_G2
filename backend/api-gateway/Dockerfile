@@ -1,5 +1,5 @@
 # NOTA: este Dockerfile se construye con contexto en la RAIZ del repositorio
-# (ver docker-compose.local.yml: build.context: . ) para poder copiar
+# (ver docker-compose.dev.yml: build.context: . ) para poder copiar
 # la carpeta /proto compartida entre microservicios.
 
 FROM node:20-alpine AS build

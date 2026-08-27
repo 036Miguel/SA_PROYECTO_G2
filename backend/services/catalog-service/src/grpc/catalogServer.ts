@@ -207,16 +207,20 @@ export function buildCatalogServer(
 
     createClase: async (call: grpc.ServerUnaryCall<any, any>, callback: grpc.sendUnaryData<any>) => {
       const r = call.request;
-      const result = await docenteService.createClase(Number(r.usuarioId), {
-        seccionId: Number(r.seccionId),
-        titulo: r.titulo,
-        unidad: r.unidad,
-        tema: r.tema,
-        fechaImpartida: r.fechaImpartida,
-        urlVideo: r.urlVideo,
-        silaboUrl: r.silaboUrl,
-        duracionSegundos: r.duracionSegundos,
-      });
+      const result = await docenteService.createClase(
+        Number(r.usuarioId),
+        {
+          seccionId: Number(r.seccionId),
+          titulo: r.titulo,
+          unidad: r.unidad,
+          tema: r.tema,
+          fechaImpartida: r.fechaImpartida,
+          urlVideo: r.urlVideo,
+          silaboUrl: r.silaboUrl,
+          duracionSegundos: r.duracionSegundos,
+        },
+        r.etiquetas ?? []
+      );
       callback(null, {
         success: result.success,
         message: result.message,
@@ -226,16 +230,21 @@ export function buildCatalogServer(
 
     updateClase: async (call: grpc.ServerUnaryCall<any, any>, callback: grpc.sendUnaryData<any>) => {
       const r = call.request;
-      const result = await docenteService.updateClase(Number(r.usuarioId), Number(r.claseId), {
-        seccionId: 0,
-        titulo: r.titulo,
-        unidad: r.unidad,
-        tema: r.tema,
-        fechaImpartida: r.fechaImpartida,
-        urlVideo: r.urlVideo,
-        silaboUrl: r.silaboUrl,
-        duracionSegundos: r.duracionSegundos,
-      });
+      const result = await docenteService.updateClase(
+        Number(r.usuarioId),
+        Number(r.claseId),
+        {
+          seccionId: 0,
+          titulo: r.titulo,
+          unidad: r.unidad,
+          tema: r.tema,
+          fechaImpartida: r.fechaImpartida,
+          urlVideo: r.urlVideo,
+          silaboUrl: r.silaboUrl,
+          duracionSegundos: r.duracionSegundos,
+        },
+        r.etiquetas ?? []
+      );
       callback(null, result);
     },
 

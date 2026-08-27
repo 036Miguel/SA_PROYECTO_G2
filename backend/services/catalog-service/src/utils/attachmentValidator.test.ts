@@ -55,3 +55,18 @@ describe('validateAttachmentFile', () => {
     expect(result.valid).toBe(true);
   });
 });
+
+
+/*
+PDF       → ✓
+ZIP       → ✓
+SQL       → ✓
+
+EXE       → ✗
+SH        → ✗
+sin ext.  → ✗
+MIME falso → ✗
+archivo demasiado grande → ✗
+tamaño 0 → ✗
+tamaño límite → ✓
+*/

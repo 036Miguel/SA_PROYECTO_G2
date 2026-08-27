@@ -1,5 +1,5 @@
 # NOTA: este Dockerfile se construye con contexto en la RAIZ del repositorio
-# (ver docker-compose.local.yml: build.context: . ), que ahora contiene
+# (ver docker-compose.dev.yml: build.context: . ), que ahora contiene
 # las carpetas backend/ y frontend/ como hermanas.
 
 FROM node:20-alpine AS build
