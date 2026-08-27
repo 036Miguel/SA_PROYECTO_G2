@@ -1,5 +1,5 @@
 # NOTA: este Dockerfile se construye con contexto en la RAIZ del repositorio
-# (ver docker-compose.local.yml: build.context: . ), que contiene las
+# (ver docker-compose.dev.yml: build.context: . ), que contiene las
 # carpetas backend/ y frontend/ como hermanas.
 
 FROM python:3.12-slim

@@ -57,6 +57,7 @@ class FakeDocenteRepository implements IDocenteRepository {
     return 0;
   }
   async updateClase(): Promise<void> {}
+  async syncEtiquetas(): Promise<void> {}
   async obtenerSeccionIdDeClase(claseId: number): Promise<number | null> {
     return claseId === CLASE_ID ? SECCION_ID : null;
   }
@@ -171,3 +172,16 @@ describe('CapituloService', () => {
     expect(await capituloRepository.listarPorClase(CLASE_ID)).toHaveLength(0);
   });
 });
+
+
+
+/*
+¿El catedrático puede crear capítulos?
+¿El auxiliar puede crear capítulos?
+¿Un usuario ajeno es rechazado?
+¿Se rechaza una clase inexistente?
+¿Se rechaza un tiempo inválido?
+¿Se rechaza título vacío?
+¿Se puede actualizar?
+¿Se puede eliminar?
+*/
