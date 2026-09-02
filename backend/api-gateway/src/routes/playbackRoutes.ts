@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { playbackClient } from '../grpc/playbackClient';
 import { analyticsClient } from '../grpc/analyticsClient';
+import { catalogClient } from '../grpc/catalogClient';
 import { callGrpc } from '../grpc/identityClient';
 import { requireAuth, AuthenticatedRequest } from '../middleware/authMiddleware';
 
@@ -141,6 +142,111 @@ try {
     return res.status(200).json(response);
 } catch (err) {
     console.error('[api-gateway] Error en /playback/historial:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de reproduccion no disponible.' });
+}
+});
+
+interface ApunteAckGrpcResponse {
+success: boolean;
+message: string;
+apunteId: string;
+}
+
+interface ObtenerApunteGrpcResponse {
+found: boolean;
+apunteId: string;
+contenidoMarkdown: string;
+fechaCreacion: string;
+fechaActualizacion: string;
+}
+
+interface ListarApuntesGrpcResponse {
+items: { apunteId: string; claseId: string; extracto: string; fechaActualizacion: string }[];
+}
+
+async function resolverDuracionClase(claseId: string): Promise<number> {
+try {
+    const detalle = await callGrpc<any, { found: boolean; resumen?: { duracionSegundos: number } }>(
+    catalogClient.getClaseDetalle.bind(catalogClient),
+    { claseId }
+    );
+    return detalle.found ? (detalle.resumen?.duracionSegundos ?? 0) : 0;
+} catch (err) {
+    console.error('[api-gateway] No se pudo resolver la duracion de la clase, se omite el limite:', err);
+    return 0;
+}
+}
+
+playbackRouter.put('/clases/:claseId/apunte', async (req: AuthenticatedRequest, res: Response) => {
+const { contenidoMarkdown } = req.body ?? {};
+
+if (typeof contenidoMarkdown !== 'string' || contenidoMarkdown.trim().length === 0) {
+    return res.status(400).json({ success: false, message: 'contenidoMarkdown es obligatorio.' });
+}
+
+try {
+    const duracionSegundos = await resolverDuracionClase(req.params.claseId);
+
+    const response = await callGrpc<any, ApunteAckGrpcResponse>(
+    playbackClient.guardarApunte.bind(playbackClient),
+    {
+        usuarioId: req.usuarioId,
+        claseId: req.params.claseId,
+        contenidoMarkdown,
+        duracionSegundos,
+    }
+    );
+
+    return res.status(response.success ? 200 : 400).json(response);
+} catch (err) {
+    console.error('[api-gateway] Error en PUT /playback/clases/:claseId/apunte:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de reproduccion no disponible.' });
+}
+});
+
+playbackRouter.get('/clases/:claseId/apunte', async (req: AuthenticatedRequest, res: Response) => {
+try {
+    const response = await callGrpc<any, ObtenerApunteGrpcResponse>(
+    playbackClient.obtenerApunte.bind(playbackClient),
+    { usuarioId: req.usuarioId, claseId: req.params.claseId }
+    );
+
+    if (!response.found) {
+    return res.status(404).json({ success: false, message: 'Aun no hay apuntes para esta clase.' });
+    }
+    return res.status(200).json(response);
+} catch (err) {
+    console.error('[api-gateway] Error en GET /playback/clases/:claseId/apunte:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de reproduccion no disponible.' });
+}
+});
+
+playbackRouter.get('/apuntes', async (req: AuthenticatedRequest, res: Response) => {
+const limite = req.query.limite ? Number(req.query.limite) : 20;
+
+try {
+    const response = await callGrpc<any, ListarApuntesGrpcResponse>(
+    playbackClient.listarMisApuntes.bind(playbackClient),
+    { usuarioId: req.usuarioId, limite }
+    );
+
+    return res.status(200).json(response);
+} catch (err) {
+    console.error('[api-gateway] Error en /playback/apuntes:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de reproduccion no disponible.' });
+}
+});
+
+playbackRouter.delete('/clases/:claseId/apunte', async (req: AuthenticatedRequest, res: Response) => {
+try {
+    const response = await callGrpc<any, ApunteAckGrpcResponse>(
+    playbackClient.eliminarApunte.bind(playbackClient),
+    { usuarioId: req.usuarioId, claseId: req.params.claseId }
+    );
+
+    return res.status(response.success ? 200 : 404).json(response);
+} catch (err) {
+    console.error('[api-gateway] Error en DELETE /playback/clases/:claseId/apunte:', err);
     return res.status(502).json({ success: false, message: 'Servicio de reproduccion no disponible.' });
 }
 });
