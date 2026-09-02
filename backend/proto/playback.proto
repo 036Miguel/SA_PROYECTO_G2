@@ -12,6 +12,11 @@ service PlaybackService {
   rpc SaveCheckpoint (SaveCheckpointRequest) returns (SaveCheckpointResponse);
   rpc GetCheckpoint (GetCheckpointRequest) returns (GetCheckpointResponse);
   rpc GetHistorialReciente (GetHistorialRecienteRequest) returns (GetHistorialRecienteResponse);
+
+  rpc GuardarApunte (GuardarApunteRequest) returns (ApunteAck);
+  rpc ObtenerApunte (ObtenerApunteRequest) returns (ObtenerApunteResponse);
+  rpc ListarMisApuntes (ListarMisApuntesRequest) returns (ListarMisApuntesResponse);
+  rpc EliminarApunte (EliminarApunteRequest) returns (ApunteAck);
 }
 
 // Evento crudo de reproduccion (log append-only): play, pause, seek, stop.
@@ -77,4 +82,51 @@ message HistorialItem {
 
 message GetHistorialRecienteResponse {
   repeated HistorialItem items = 1;
+}
+
+message GuardarApunteRequest {
+  int64 usuario_id = 1;
+  int64 clase_id = 2;
+  string contenido_markdown = 3;
+  int32 duracion_segundos = 4;
+}
+
+message ApunteAck {
+  bool success = 1;
+  string message = 2;
+  int64 apunte_id = 3;
+}
+
+message ObtenerApunteRequest {
+  int64 usuario_id = 1;
+  int64 clase_id = 2;
+}
+
+message ObtenerApunteResponse {
+  bool found = 1;
+  int64 apunte_id = 2;
+  string contenido_markdown = 3;
+  string fecha_creacion = 4;
+  string fecha_actualizacion = 5;
+}
+
+message ListarMisApuntesRequest {
+  int64 usuario_id = 1;
+  int32 limite = 2;
+}
+
+message ApunteResumen {
+  int64 apunte_id = 1;
+  int64 clase_id = 2;
+  string extracto = 3;
+  string fecha_actualizacion = 4;
+}
+
+message ListarMisApuntesResponse {
+  repeated ApunteResumen items = 1;
+}
+
+message EliminarApunteRequest {
+  int64 usuario_id = 1;
+  int64 clase_id = 2;
 }
