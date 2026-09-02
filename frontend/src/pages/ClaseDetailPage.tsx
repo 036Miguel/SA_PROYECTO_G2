@@ -11,6 +11,7 @@ import { getVisualStyle } from '../utils/visualStyle';
 import { YouTubePlayer, YouTubePlayerHandle } from '../components/YouTubePlayer';
 import { ChapterMarkers } from '../components/ChapterMarkers';
 import { AttachmentList } from '../components/AttachmentList';
+import { NotesEditor } from '../components/NotesEditor';
 
 const AUTOSAVE_INTERVAL_MS = 15_000;
 
@@ -282,6 +283,13 @@ export function ClaseDetailPage() {
                     </div>
                 </div>
             </div>
+
+            <NotesEditor
+                claseId={claseId}
+                tituloClase={detalle.resumen.titulo}
+                getCurrentTime={() => playerRef.current?.getCurrentTime() ?? 0}
+                onSeek={(segundos) => playerRef.current?.seekTo(segundos)}
+            />
         </AppLayout>
     );
 }
