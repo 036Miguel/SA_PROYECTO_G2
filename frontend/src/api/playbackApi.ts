@@ -24,6 +24,25 @@ export interface HistorialResponseBody {
 items: HistorialItemBody[];
 }
 
+export interface ApunteResponseBody {
+found: boolean;
+apunteId: string;
+contenidoMarkdown: string;
+fechaCreacion: string;
+fechaActualizacion: string;
+}
+
+export interface ApunteResumenBody {
+apunteId: string;
+claseId: string;
+extracto: string;
+fechaActualizacion: string;
+}
+
+export interface MisApuntesResponseBody {
+items: ApunteResumenBody[];
+}
+
 export const playbackApi = {
 registerEvent: (claseId: number, tipoEvento: TipoEvento, segundoActual: number) =>
     apiFetch<{ success: boolean; message: string }>('/api/playback/events', {
@@ -48,4 +67,21 @@ getCheckpoint: (claseId: number) =>
 
 getHistorial: (limite = 10) =>
     apiFetch<HistorialResponseBody>(`/api/playback/historial?limite=${limite}`, { method: 'GET' }),
+
+guardarApunte: (claseId: number, contenidoMarkdown: string) =>
+    apiFetch<{ success: boolean; message: string; apunteId: string }>(
+    `/api/playback/clases/${claseId}/apunte`,
+    { method: 'PUT', body: JSON.stringify({ contenidoMarkdown }) }
+    ),
+
+getApunte: (claseId: number) =>
+    apiFetch<ApunteResponseBody>(`/api/playback/clases/${claseId}/apunte`, { method: 'GET' }),
+
+getMisApuntes: (limite = 20) =>
+    apiFetch<MisApuntesResponseBody>(`/api/playback/apuntes?limite=${limite}`, { method: 'GET' }),
+
+eliminarApunte: (claseId: number) =>
+    apiFetch<{ success: boolean; message: string }>(`/api/playback/clases/${claseId}/apunte`, {
+    method: 'DELETE',
+    }),
 };

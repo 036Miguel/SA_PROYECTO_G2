@@ -20,3 +20,133 @@ body {
   outline: 2px solid #4f82a6;
   outline-offset: 2px;
 }
+
+/* Vista previa del Cuaderno de apuntes (Tailwind base resetea headings/listas). */
+.markdown-preview > :first-child {
+  margin-top: 0;
+}
+.markdown-preview h1,
+.markdown-preview h2,
+.markdown-preview h3,
+.markdown-preview h4 {
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 1em 0 0.5em;
+  color: #1e293b;
+}
+.markdown-preview h1 { font-size: 1.5em; }
+.markdown-preview h2 { font-size: 1.3em; }
+.markdown-preview h3 { font-size: 1.1em; }
+.markdown-preview p,
+.markdown-preview ul,
+.markdown-preview ol,
+.markdown-preview blockquote,
+.markdown-preview pre,
+.markdown-preview table {
+  margin: 0.6em 0;
+}
+.markdown-preview ul { list-style: disc; padding-left: 1.4em; }
+.markdown-preview ol { list-style: decimal; padding-left: 1.4em; }
+.markdown-preview li { margin: 0.2em 0; }
+.markdown-preview a { color: #3f6f8f; text-decoration: underline; }
+.markdown-preview blockquote {
+  border-left: 3px solid #cbd5e1;
+  padding-left: 0.8em;
+  color: #64748b;
+}
+.markdown-preview code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+  background: #f1f5f9;
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+}
+.markdown-preview pre {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.8em;
+  overflow-x: auto;
+}
+.markdown-preview pre code {
+  background: none;
+  padding: 0;
+  font-size: 0.82em;
+}
+.markdown-preview table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.markdown-preview th,
+.markdown-preview td {
+  border: 1px solid #e2e8f0;
+  padding: 0.4em 0.6em;
+  text-align: left;
+}
+.markdown-preview hr {
+  border: none;
+  border-top: 1px solid #e2e8f0;
+  margin: 1em 0;
+}
+.markdown-preview input[type='checkbox'] {
+  margin-right: 0.4em;
+}
+
+/*
+ * Exportar apunte a PDF sin librerias: al llamar window.print() se deja
+ * visible unicamente la vista previa del Cuaderno (#notes-print-area) y
+ * el usuario elige "Guardar como PDF" en el dialogo del navegador.
+ */
+@media print {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  #notes-print-area,
+  #notes-print-area * {
+    visibility: visible;
+  }
+
+  #notes-print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-height: none !important;
+    overflow: visible !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    font-size: 11.5pt;
+    color: #000;
+  }
+
+  /* Las marcas de tiempo se renderizan como <button>; en papel van como texto. */
+  #notes-print-area button {
+    all: unset;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 600;
+  }
+
+  #notes-print-area a {
+    color: #000 !important;
+    text-decoration: none;
+  }
+
+  #notes-print-area pre {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  @page {
+    margin: 16mm;
+  }
+}
