@@ -1,0 +1,150 @@
+name: CI/CD
+
+# CI (pruebas unitarias) corre en cada Pull Request hacia main/develop.
+# El build & push de imagenes a GHCR se dispara al pushear un tag de
+# release (v*.*.*) y SIEMPRE depende (needs:) de que las 4 suites de
+# pruebas pasen primero — asi nunca se publica una imagen sin validar,
+# aunque el trigger no haya sido un PR.
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  test-catalog-service:
+    name: Test · catalog-service (TypeScript)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/services/catalog-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/services/catalog-service/package-lock.json
+      - run: npm ci
+      - run: npm test
+        env:
+          # config/env.ts exige estas variables al importarse (required()),
+          # aunque las pruebas usen repositorios fake y nunca toquen MySQL
+          # de verdad — solo necesitan EXISTIR, no ser validas.
+          DB_HOST: localhost
+          DB_NAME: catalog_db_test
+          DB_USER: test
+          DB_PASSWORD: test
+
+  test-identity-service:
+    name: Test · identity-service (TypeScript)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/services/identity-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/services/identity-service/package-lock.json
+      - run: npm ci
+      - run: npm test
+        env:
+          DB_HOST: localhost
+          DB_NAME: identity_catalog_db_test
+          DB_USER: test
+          DB_PASSWORD: test
+          JWT_SECRET: ci-test-secret-no-es-real
+          GOOGLE_CLIENT_ID: ci-test-client-id
+
+  test-playback-service:
+    name: Test · playback-service (Go)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/services/playback-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - run: go test ./... -v
+
+  test-analytics-service:
+    name: Test · analytics-service (Python)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/services/analytics-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -v
+
+  build-and-push:
+    name: Build & Push a GHCR
+    needs:
+      - test-catalog-service
+      - test-identity-service
+      - test-playback-service
+      - test-analytics-service
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - image: frontend
+            dockerfile: frontend/Dockerfile
+          - image: api-gateway
+            dockerfile: backend/api-gateway/Dockerfile
+          - image: identity-service
+            dockerfile: backend/services/identity-service/Dockerfile
+          - image: catalog-service
+            dockerfile: backend/services/catalog-service/Dockerfile
+          - image: playback-service
+            dockerfile: backend/services/playback-service/Dockerfile
+          - image: analytics-service
+            dockerfile: backend/services/analytics-service/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # GHCR exige que el owner/imagen vaya en minusculas; github.actor /
+      # github.repository_owner preservan las mayusculas del usuario
+      # real de GitHub (036Miguel).
+      - name: Normalizar owner a minusculas
+        id: vars
+        run: echo "owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Log in a GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          # Repository Secret automatico e inyectado por GitHub en cada
+          # ejecucion (rotado por corrida, nunca queda expuesto en el
+          # repo). Alternativa si se requiere un secret creado a mano:
+          # reemplazar por ${{ secrets.GHCR_PAT }} (Personal Access Token
+          # con scope write:packages, guardado en Settings > Secrets).
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build y publicar ${{ matrix.image }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ghcr.io/${{ steps.vars.outputs.owner }}/${{ matrix.image }}:${{ github.ref_name }}
