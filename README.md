@@ -139,6 +139,25 @@ Listado formal, numerado y priorizado de todas las funciones de la plataforma.
 
 ---
 
+## CU9: Cuaderno de Apuntes Markdown con Marcadores de Tiempo
+
+| No. RF | Descripción | Actores Involucrados |
+| :--- | :--- | :--- |
+| **RF-051** | La plataforma debe ofrecer al estudiante un **editor lateral integrado al reproductor** con soporte de **Markdown enriquecido**: encabezados, listas, bloques de código con resaltado de sintaxis y fórmulas. | Estudiante |
+| **RF-052** | El sistema debe permitir **insertar una marca de tiempo `[MM:SS]`** en el apunte mediante atajo de teclado o botón, tomando automáticamente el segundo actual de la reproducción. | Estudiante |
+| **RF-053** | Al hacer clic sobre una marca de tiempo dentro del apunte, el reproductor debe **saltar al segundo exacto** indicado, sin recargar el video. | Estudiante |
+| **RF-054** | El sistema debe **guardar el apunte ligado al par (estudiante, clase)**, conservando íntegro el contenido Markdown redactado. | Estudiante |
+| **RF-055** | El sistema debe **recuperar automáticamente** el apunte previo del estudiante al reabrir la clase en el reproductor. | Estudiante |
+| **RF-056** | El sistema debe mantener **un único apunte vigente por estudiante y clase**, actualizándolo en cada guardado mediante una restricción de unicidad en la base de datos. | Sistema (DB) |
+| **RF-057** | La plataforma debe ofrecer al estudiante un listado **«Mis Apuntes»** con las clases en las que posee notas, ordenado por fecha de última modificación. | Estudiante |
+| **RF-058** | El sistema debe permitir al estudiante **eliminar** un apunte de su propiedad. | Estudiante |
+| **RF-059** | El sistema debe **validar las marcas de tiempo** contenidas en el apunte, verificando el formato `[MM:SS]` o `[HH:MM:SS]` y que el valor no exceda la duración de la grabación. | Sistema (Go) |
+| **RF-060** | El sistema debe **aislar los apuntes por estudiante**: ningún usuario puede leer, modificar ni eliminar apuntes que no le pertenezcan. | Sistema (Backend) |
+| **RF-061** | Las operaciones de gestión de apuntes deben exponerse internamente mediante **gRPC** sobre contratos Protocol Buffers, sin exposición REST directa del microservicio. | Sistema (Backend) |
+| **RF-062** | El sistema debe permitir al estudiante **exportar** sus apuntes a un archivo **`.md`** o a **PDF**. | Estudiante |
+
+---
+
 
 ### Requerimientos NO Funcionales (RNF) 
 Especificación cuantitativa de atributos de calidad. Se presentan los RNF organizados por categorías:
@@ -151,6 +170,7 @@ Especificación cuantitativa de atributos de calidad. Se presentan los RNF organ
 | **RNF-03** | Latencia Interna | La comunicación *east-west* vía **gRPC** entre microservicios debe tener una latencia inferior a **10ms**. |
 | **RNF-17** | Latencia de Salto por Capítulo | El reposicionamiento del reproductor al seleccionar un capítulo debe ejecutarse en el **cliente**, sin una nueva petición al servidor, en menos de **200ms**. |
 | **RNF-19** | Consulta de Índice de Capítulos | La consulta del índice de capítulos de una clase debe resolverse en menos de **50ms**, apoyada en el índice único `(clase_id, orden)`. |
+| **RNF-31** | Guardado de Apuntes | La operación de guardado de un apunte debe completarse en menos de **300ms**, para no interrumpir la redacción mientras el estudiante ve la clase. |
 
 ### 2. Escalabilidad y Capacidad (Scalability)
 | Código | Atributo de Calidad | Especificación Cuantitativa |
@@ -159,6 +179,9 @@ Especificación cuantitativa de atributos de calidad. Se presentan los RNF organ
 | **RNF-05** | Escalabilidad de Contenedores | La infraestructura en la nube debe permitir el auto-escalado de nodos cuando el uso de CPU supere el **70%**. |
 | **RNF-06** | Ingesta de Datos | El microservicio en **Go** debe ser capaz de procesar al menos **1,000 eventos de checkpoint** por segundo. |
 | **RNF-18** | Desacople del Almacenamiento | El **0%** de los binarios de material adjunto debe residir en el motor relacional; la base de datos almacena exclusivamente metadata, permitiendo escalar el volumen de archivos de forma independiente a MySQL. |
+| **RNF-21** | Réplicas en Kubernetes | Cada microservicio debe ejecutarse con un mínimo de **2 réplicas** en el entorno de producción, para tolerar la caída de un pod sin pérdida de servicio. |
+| **RNF-22** | Límites de Recursos | El **100%** de los *Deployments* debe declarar `requests` y `limits` de **CPU y memoria**, evitando que un pod agote los recursos del nodo. |
+| **RNF-32** | Tamaño de Apunte | El sistema debe aceptar apuntes de hasta **64 KB** de texto Markdown por clase, rechazando el excedente antes de persistirlo. |
 
 ### 3. Seguridad (Security)
 | Código | Atributo de Calidad | Especificación Cuantitativa |
@@ -167,6 +190,9 @@ Especificación cuantitativa de atributos de calidad. Se presentan los RNF organ
 | **RNF-08** | Cifrado de Sesión | Todas las cookies de sesión deben tener los flags `HttpOnly` y `Secure` activados para prevenir ataques XSS/CSRF. |
 | **RNF-09** | Integridad de Datos | El uso de archivos **.env** es obligatorio; el 0% de las credenciales sensibles deben estar en el código fuente del repositorio. |
 | **RNF-16** | Filtrado de Carga de Archivos | El sistema debe rechazar el **100%** de los archivos cuya extensión o tipo MIME esté fuera de la lista blanca, sin dejar ningún binario persistido en disco. |
+| **RNF-24** | Exposición de la Malla Interna | El **100%** de los *Services* de microservicios debe ser de tipo **ClusterIP**; se prohíbe exponer **0** servicios mediante NodePort o LoadBalancer. |
+| **RNF-26** | Gestión de Credenciales en K8s | El **0%** de las credenciales debe aparecer en texto plano en el repositorio o en los manifiestos; la inyección se realiza exclusivamente vía **Secrets** y **ConfigMaps**. |
+| **RNF-33** | Aislamiento de Apuntes | El **100%** de las operaciones sobre apuntes debe validar la propiedad del recurso contra la identidad del token; **0** apuntes accesibles por un usuario distinto a su autor. |
 
 ### 4. Disponibilidad y Tolerancia a Fallos (Availability)
 | Código | Atributo de Calidad | Especificación Cuantitativa |
@@ -174,6 +200,9 @@ Especificación cuantitativa de atributos de calidad. Se presentan los RNF organ
 | **RNF-10** | Disponibilidad (Uptime) | La plataforma desplegada en **GCP** debe garantizar una disponibilidad del **99.9%** mensual. |
 | **RNF-11** | Recuperación ante Fallos | En caso de caída de un contenedor, el orquestador debe reiniciar el servicio en menos de **30 segundos**. |
 | **RNF-20** | Degradación de la Detección de Duración | La detección automática de la duración del video debe abandonarse tras **8 segundos** sin respuesta y habilitar la captura manual, sin bloquear el formulario de creación de clases. |
+| **RNF-23** | Health Checks | El **100%** de los *Deployments* debe exponer *liveness* y *readiness probes*; un pod debe reportarse listo para recibir tráfico en menos de **30 segundos**. |
+| **RNF-27** | Persistencia Duradera | El **0%** de los datos de **MySQL** y **Redis** debe residir en el sistema de archivos efímero de un pod; se utilizan **PersistentVolumeClaims** o instancias administradas externas al clúster. |
+| **RNF-30** | Despliegue sin Interrupción | Las actualizaciones de versión deben aplicarse mediante *rolling update*, con **0 segundos** de indisponibilidad percibida por el usuario final. |
 
 ### 5. Mantenibilidad y Portabilidad (Maintainability)
 | Código | Atributo de Calidad | Especificación Cuantitativa |
@@ -181,11 +210,14 @@ Especificación cuantitativa de atributos de calidad. Se presentan los RNF organ
 | **RNF-12** | Estándares de Código | El 100% del código debe seguir los principios **SOLID** y ser validado mediante revisiones de Pull Requests. |
 | **RNF-13** | Portabilidad | El sistema debe ser capaz de inicializarse en cualquier entorno (local o nube) en menos de **5 minutos** usando `docker-compose`. |
 | **RNF-15** | Verificación Unitaria | El **100%** de las reglas de negocio puras de la Fase 2 (validación de rangos de capítulos y validación de material adjunto) debe estar cubierto por pruebas unitarias en **Go, TypeScript y Python**, con **0 fallos** en la ejecución de las suites. |
+| **RNF-28** | Integración Continua | El pipeline de CI debe ejecutar la totalidad de las suites unitarias en menos de **10 minutos** y **cortocircuitar** ante el primer fallo, impidiendo la publicación de imágenes al Container Registry. |
+| **RNF-29** | Empaquetado Inmutable | El **100%** de las imágenes debe publicarse en el **Container Registry** con versionamiento semántico formal; se permiten **0** construcciones manuales de imágenes en el clúster de producción. |
 
 ### 6. Interoperabilidad
 | Código | Atributo de Calidad | Especificación Cuantitativa |
 | :--- | :--- | :--- |
 | **RNF-14** | Consistencia de Contratos | El 100% de la comunicación interna debe estar respaldada por contratos **Protocol Buffers (.proto)** estrictos. |
+| **RNF-25** | Punto de Entrada Único en K8s | El **100%** del tráfico HTTP/HTTPS externo debe ingresar por el **Ingress Controller** y ser enrutado hacia el API Gateway y el Frontend; ningún pod es alcanzable directamente desde fuera del clúster. |
 
 
 ---
@@ -453,6 +485,40 @@ En esta sección se documentan los casos de uso expandidos, incluyendo diagramas
 ---
 ---
 
+* CDU-9: Cuaderno de Apuntes Markdown con Marcadores de Tiempo
+
+![CDU9](img/CDU-9Expandido.png)
+
+### **Descripción**
+
+| Campo | Descripción |
+| :--- | :--- |
+| **Identificador caso de uso** | **CU9** |
+| **Nombre del caso de uso** | **Cuaderno de Apuntes Markdown con Marcadores de Tiempo** |
+| **Actores** | Estudiante, Base de Datos (Reproducción), Microservicio de Catálogo. |
+| **Propósito** | Permitir que el estudiante redacte notas de estudio en Markdown junto al reproductor, vinculadas a instantes exactos de la grabación, y las conserve ligadas a su cuenta institucional para retomarlas en cualquier momento. |
+| **Visión General** | El microservicio desarrollado en **Go** persiste los apuntes en la base de datos de reproducción, junto a los checkpoints de avance, porque el apunte —igual que el checkpoint— pertenece al **estudiante** y no a la clase. Una restricción de unicidad sobre el par (estudiante, clase) garantiza un único apunte vigente por grabación. Antes de persistir, una regla de negocio pura extrae y valida las marcas de tiempo del texto contra la duración de la clase, que se consulta al **microservicio de catálogo** vía **gRPC**. El editor Markdown del cliente inserta las marcas con el segundo actual del reproductor y las convierte en enlaces de salto. |
+| **Tipo** | Primario |
+| **Referencia** | Fase 2 — Alcance 2: Cuaderno de Apuntes Markdown con Marcadores de Tiempo. |
+| **Curso típico de eventos** | |
+| **Acciones del usuario (Sistemas Externos)** | **Respuesta del Sistema** |
+| 1. El **Estudiante** abre una clase en el reproductor y despliega el panel lateral de apuntes. | 2. El sistema ejecuta **Verificar Propiedad del Apunte (`CU9-5`)** y **Recuperar Apunte de la Clase (`CU9-6`)**, devolviendo el contenido previo si existe o un lienzo en blanco si es la primera vez. |
+| 3. El **Estudiante** redacta sus notas en Markdown (`CU9-1`) y solicita **Insertar Marca de Tiempo (`CU9-2`)** mediante el atajo o el botón. | 4. El sistema toma el segundo actual de la reproducción y lo inserta en el texto con el formato `[MM:SS]`. |
+| 5. El **Estudiante** confirma el guardado del apunte (`CU9-3`). | 6. El sistema ejecuta **Validar Marcas de Tiempo (`CU9-4`)**, comprobando el formato de cada marca y que ninguna exceda la duración de la grabación. |
+| | 7. El sistema persiste el apunte asociándolo al par (estudiante, clase); si ya existía uno, lo reemplaza conservando la fecha de creación original. |
+| 8. El **Estudiante** hace clic sobre una marca de tiempo dentro de su apunte. | 9. El sistema ejecuta **Saltar al Segundo desde una Marca (`CU9-9`)**, reposicionando el reproductor en ese instante exacto sin recargar el video. |
+| 10. El **Estudiante** consulta el listado **Mis Apuntes (`CU9-8`)**. | 11. El sistema devuelve sus apuntes ordenados por última modificación y solicita al microservicio de catálogo los nombres de curso y clase para presentarlos de forma legible. |
+| 12. El **Estudiante** solicita **Exportar Apunte (`CU9-10`)** o **Eliminar Apunte (`CU9-7`)**. | 13. El sistema genera el archivo `.md` o PDF correspondiente, o bien verifica la propiedad del recurso y elimina el registro de forma definitiva. |
+| **Cursos Alternativos** | |
+| **Excepción 1a (Marca de tiempo inválida)** | Si una marca no respeta el formato `[MM:SS]`/`[HH:MM:SS]` o supera la duración de la grabación, el sistema aborta el guardado e indica la marca específica que causó el rechazo, sin descartar el texto redactado. |
+| **Excepción 2a (Apunte ajeno)** | Si un usuario intenta leer, modificar o eliminar un apunte que no le pertenece, el sistema deniega la operación sin revelar si el apunte existe, evitando la enumeración de recursos de otros estudiantes. |
+| **Excepción 3a (Apunte demasiado extenso)** | Si el contenido supera el tamaño máximo permitido, el sistema rechaza el guardado antes de persistir e informa el límite, protegiendo la base de datos de registros desproporcionados. |
+| **Excepción 4a (Catálogo no disponible)** | Si el microservicio de catálogo no responde al construir el listado «Mis Apuntes», el sistema presenta igualmente los apuntes con el identificador de la clase, degradando únicamente los nombres legibles y no el acceso a las notas. |
+
+
+---
+---
+
 # Vista de Arquitectura (Modelo 4+1 vistas de Krutchten) 
 Documentación completa de las 5 vistas: Vista Lógica, Vista de Procesos,  Vista Física, Componentes y Despliegue. En esta primera vista se muestra de manera general la arquitectura de la plataforma **YoUSAC**, incluyendo los microservicios, bases de datos y flujos de comunicación entre ellos.
 
@@ -488,6 +554,79 @@ Documentación completa de las 5 vistas: Vista Lógica, Vista de Procesos,  Vist
 
 ![CDU8](img/Modelo4+1VistasCDU8.svg)
 
+---
+
+## Vista de Procesos — Diagramas de Secuencia
+
+La Vista de Procesos describe el comportamiento del sistema **en tiempo de ejecución**: qué componente habla con cuál, en qué orden y qué viaja en cada mensaje. Se documentan los dos flujos del Cuaderno de Apuntes (CU9), por ser los que atraviesan la mayor cantidad de capas de la arquitectura: cliente web → API Gateway → malla gRPC → base de datos.
+
+* Guardar un apunte con validación de marcas de tiempo (`CU9-3`)
+
+![SecuenciaGuardarApunte](img/Secuencia_GuardarApunte.png)
+
+En este flujo se aprecian tres decisiones de diseño de la Fase 2:
+
+1. El **API Gateway** resuelve la duración de la grabación contra `catalog-service` **antes** de invocar a `playback-service`, y se la entrega ya resuelta. El microservicio de Go no necesita conocer al catálogo, y el cliente no puede falsear ese valor porque no lo envía él.
+2. El `usuarioId` se toma del **token validado por el Gateway**, nunca del cuerpo de la petición. Es lo que hace cumplible el aislamiento por estudiante (RF-060).
+3. La **validación de las marcas de tiempo ocurre antes de escribir en la base de datos** (RF-059): un apunte con una referencia temporal inválida nunca llega a persistirse.
+
+* Recuperar el apunte al abrir la clase (`CU9-6`)
+
+![SecuenciaRecuperarApunte](img/Secuencia_RecuperarApunte.png)
+
+La consulta filtra **siempre** por `usuario_id_ref`. El aislamiento no depende de una comprobación adicional en una capa superior, sino de la forma misma de la consulta. Si el estudiante no tiene apunte previo, el panel abre en blanco: es un caso normal, no un error de la aplicación.
+
+---
+
+## Vista de Despliegue (Física) — Kubernetes / GKE
+
+Representa la topología objetivo del **entorno de producción** sobre Google Kubernetes Engine, con la que se satisfacen los RNF-21 a RNF-27 y RNF-30.
+
+![VistaDespliegueK8s](img/Vista_Despliegue_K8s.png)
+
+| Elemento | Decisión de diseño | RNF que satisface |
+| :--- | :--- | :--- |
+| **Ingress Controller** | Único punto de entrada HTTP/HTTPS del clúster; enruta hacia el Frontend y el API Gateway. Ningún pod es alcanzable directamente desde fuera. | RNF-25 |
+| **Deployments** | Cada microservicio con **mínimo 2 réplicas**, `requests`/`limits` de CPU y memoria declarados, y *liveness* + *readiness probes*. | RNF-21, RNF-22, RNF-23 |
+| **Services ClusterIP** | La malla gRPC interna (`:50051` a `:50054`) se expone **solo dentro del clúster**. Sin NodePort ni LoadBalancer. | RNF-24 |
+| **ConfigMaps y Secrets** | Las credenciales, URLs de servicio y el secreto JWT se inyectan como variables de entorno; nada en texto plano en los manifiestos. | RNF-26 |
+| **MySQL y Redis fuera de los pods** | La persistencia vive en instancias administradas o `PersistentVolumeClaims`, nunca en el sistema de archivos efímero de un pod. | RNF-27 |
+| **Container Registry** | Las imágenes se construyen y publican desde el pipeline de CI con versionado semántico; los nodos solo hacen *pull*. Está prohibido construir imágenes dentro del clúster. | RNF-29 |
+| **Rolling updates** | Las actualizaciones se aplican sin indisponibilidad percibida por el usuario final. | RNF-30 |
+
+---
+
+## Diagrama de flujo del Pipeline CI/CD
+
+El ciclo de integración y entrega está automatizado con **GitHub Actions**, en el workflow `.github/workflows/ci-cd.yml`. El diagrama representa el flujo completo, desde el disparador hasta la publicación de las imágenes en el Container Registry.
+
+![PipelineCICD](img/Pipeline_CICD.png)
+
+### Fase de Integración Continua (CI)
+
+Se dispara ante cada **Pull Request** hacia `main` o `develop`, y también ante el **push de un tag de release**. En ambos casos se ejecutan **los cuatro jobs de pruebas en paralelo** —en el diagrama las flechas se reparten entre los disparadores únicamente por legibilidad—, uno por cada lenguaje del backend políglota:
+
+| Job | Lenguaje | Comando |
+| :--- | :--- | :--- |
+| `test-catalog-service` | TypeScript | `npm ci && npm test` (vitest) |
+| `test-identity-service` | TypeScript | `npm ci && npm test` (vitest) |
+| `test-playback-service` | Go | `go test ./... -v` |
+| `test-analytics-service` | Python | `python -m pytest -v` |
+
+### Cortocircuito ante fallo
+
+El job de empaquetado declara `needs:` sobre los cuatro jobs de pruebas. Si **cualquiera** de las suites falla, el pipeline se detiene y **no se construye ni se publica ninguna imagen**. Esta dependencia es lo que hace imposible que llegue al Registry una imagen sin validar, incluso cuando el disparador no fue un Pull Request (RNF-28).
+
+### Fase de Empaquetado (Build & Push)
+
+Se ejecuta únicamente cuando el disparador fue un **tag de release**, condición expresada como `if: startsWith(github.ref, 'refs/tags/v')`. Una estrategia de **matriz** construye las seis imágenes del sistema y las publica en **GitHub Container Registry** bajo `ghcr.io/<owner>/<servicio>:<tag>`, tomando el nombre del tag como versión semántica de la imagen (RNF-29):
+
+`frontend` · `api-gateway` · `identity-service` · `catalog-service` · `playback-service` · `analytics-service`
+
+### Seguridad de credenciales
+
+La autenticación contra el Registry usa `secrets.GITHUB_TOKEN`, un **Repository Secret** que GitHub inyecta y **rota en cada ejecución**, por lo que nunca queda expuesto en el repositorio. La publicación es **100% responsabilidad del pipeline**: está prohibida la subida manual de imágenes, y ninguna se construye dentro del clúster de producción.
+
 
 ---
 ---
@@ -518,6 +657,21 @@ Aca se encuentra el microservicio encargado de la autenticación y autorización
 En este microservicio, desarrollado en **Go**, se encarga de gestionar la reproducción de las clases grabadas y el registro del progreso de visualización mediante checkpoints. La base de datos correspondiente almacena información detallada sobre el avance de los estudiantes, incluyendo marcas de tiempo precisas y la relación con la jerarquía académica (Unidad/Tema).
 
 ![Relacional1](img/Vista_playback_2.png)
+
+#### Extensión de Fase 2: tabla `apunte` (Cuaderno de Apuntes Markdown)
+
+El Cuaderno de Apuntes se modela en **`playback_db`** y no en el catálogo porque el apunte pertenece al **estudiante**, no a la clase — exactamente igual que el checkpoint de avance. Este microservicio ya es el dueño del dominio «lo que un estudiante hace sobre una grabación en un instante dado».
+
+![Relacional2](img/Vista_playback_3.png)
+
+| Elemento | Propósito | RF que satisface |
+| :--- | :--- | :--- |
+| `UNIQUE (usuario_id_ref, clase_id_ref)` | Garantiza **un único apunte vigente por estudiante y clase**, resolviendo el guardado como una operación de creación o actualización atómica. Evita la condición de carrera del autoguardado del editor. | RF-056 |
+| `INDEX (usuario_id_ref, fecha_actualizacion DESC)` | Resuelve el listado «Mis Apuntes» ordenado por última modificación sin ordenamiento adicional. | RF-057 |
+| Filtrado por `usuario_id_ref` en toda consulta | El aislamiento entre estudiantes queda garantizado por la forma de las consultas, no por una verificación en una capa superior. | RF-060, RNF-33 |
+| `contenido_markdown TEXT` | Conserva íntegro el Markdown redactado, con sus marcas de tiempo embebidas. Límite de 64 KB aplicado en la capa de negocio. | RF-054, RNF-32 |
+
+Al igual que el resto de `playback_db`, `usuario_id_ref` y `clase_id_ref` son **referencias lógicas** a `identity_catalog_db` y `catalog_db`: no existe clave foránea física porque pertenecen a bases de datos distintas, según el patrón *Database per Microservice*.
 
 ---
 ---
