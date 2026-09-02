@@ -10,16 +10,19 @@ import (
 	"github.com/academica-vod/playback-service/internal/service"
 )
 
+const formatoISO8601 = "2006-01-02T15:04:05Z07:00"
+
 // Server traduce entre el mundo protobuf (generado por protoc) y el
 // mundo de dominio (domain.*). PlaybackService no sabe nada de gRPC;
 // este archivo es la UNICA capa que conoce ambos lenguajes.
 type Server struct {
 	pb.UnimplementedPlaybackServiceServer
 	playbackService *service.PlaybackService
+	apunteService   *service.ApunteService
 }
 
-func NewServer(playbackService *service.PlaybackService) *Server {
-	return &Server{playbackService: playbackService}
+func NewServer(playbackService *service.PlaybackService, apunteService *service.ApunteService) *Server {
+	return &Server{playbackService: playbackService, apunteService: apunteService}
 }
 
 func (s *Server) RegisterEvent(ctx context.Context, req *pb.RegisterEventRequest) (*pb.RegisterEventResponse, error) {
@@ -80,7 +83,7 @@ func (s *Server) GetCheckpoint(ctx context.Context, req *pb.GetCheckpointRequest
 		PorcentajeCompletado: cp.PorcentajeCompletado,
 		Unidad:               cp.Unidad,
 		Tema:                 cp.Tema,
-		FechaActualizacion:   cp.FechaActualizacion.Format("2006-01-02T15:04:05Z07:00"),
+		FechaActualizacion:   cp.FechaActualizacion.Format(formatoISO8601),
 	}, nil
 }
 
@@ -98,9 +101,77 @@ func (s *Server) GetHistorialReciente(ctx context.Context, req *pb.GetHistorialR
 			PorcentajeCompletado:     it.PorcentajeCompletado,
 			Unidad:                   it.Unidad,
 			Tema:                     it.Tema,
-			FechaUltimaVisualizacion: it.FechaUltimaVisualizacion.Format("2006-01-02T15:04:05Z07:00"),
+			FechaUltimaVisualizacion: it.FechaUltimaVisualizacion.Format(formatoISO8601),
 		})
 	}
 
 	return &pb.GetHistorialRecienteResponse{Items: pbItems}, nil
+}
+
+func (s *Server) GuardarApunte(ctx context.Context, req *pb.GuardarApunteRequest) (*pb.ApunteAck, error) {
+	apunteID, err := s.apunteService.GuardarApunte(
+		ctx,
+		req.GetUsuarioId(),
+		req.GetClaseId(),
+		req.GetContenidoMarkdown(),
+		int(req.GetDuracionSegundos()),
+	)
+	if err != nil {
+		return &pb.ApunteAck{Success: false, Message: err.Error()}, nil
+	}
+
+	return &pb.ApunteAck{
+		Success:  true,
+		Message:  "Apunte guardado.",
+		ApunteId: apunteID,
+	}, nil
+}
+
+func (s *Server) ObtenerApunte(ctx context.Context, req *pb.ObtenerApunteRequest) (*pb.ObtenerApunteResponse, error) {
+	ap, err := s.apunteService.ObtenerApunte(ctx, req.GetUsuarioId(), req.GetClaseId())
+	if errors.Is(err, repository.ErrApunteNotFound) {
+		return &pb.ObtenerApunteResponse{Found: false}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return &pb.ObtenerApunteResponse{
+		Found:              true,
+		ApunteId:           ap.ApunteID,
+		ContenidoMarkdown:  ap.ContenidoMarkdown,
+		FechaCreacion:      ap.FechaCreacion.Format(formatoISO8601),
+		FechaActualizacion: ap.FechaActualizacion.Format(formatoISO8601),
+	}, nil
+}
+
+func (s *Server) ListarMisApuntes(ctx context.Context, req *pb.ListarMisApuntesRequest) (*pb.ListarMisApuntesResponse, error) {
+	items, err := s.apunteService.ListarMisApuntes(ctx, req.GetUsuarioId(), req.GetLimite())
+	if err != nil {
+		return nil, err
+	}
+
+	pbItems := make([]*pb.ApunteResumen, 0, len(items))
+	for _, it := range items {
+		pbItems = append(pbItems, &pb.ApunteResumen{
+			ApunteId:           it.ApunteID,
+			ClaseId:            it.ClaseID,
+			Extracto:           it.Extracto,
+			FechaActualizacion: it.FechaActualizacion.Format(formatoISO8601),
+		})
+	}
+
+	return &pb.ListarMisApuntesResponse{Items: pbItems}, nil
+}
+
+func (s *Server) EliminarApunte(ctx context.Context, req *pb.EliminarApunteRequest) (*pb.ApunteAck, error) {
+	err := s.apunteService.EliminarApunte(ctx, req.GetUsuarioId(), req.GetClaseId())
+	if errors.Is(err, repository.ErrApunteNotFound) {
+		return &pb.ApunteAck{Success: false, Message: "Apunte no encontrado."}, nil
+	}
+	if err != nil {
+		return &pb.ApunteAck{Success: false, Message: err.Error()}, nil
+	}
+
+	return &pb.ApunteAck{Success: true, Message: "Apunte eliminado."}, nil
 }

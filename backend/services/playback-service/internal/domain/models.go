@@ -33,3 +33,19 @@ type HistorialItem struct {
 	Tema                     string
 	FechaUltimaVisualizacion time.Time
 }
+
+type Apunte struct {
+	ApunteID           int64
+	UsuarioID          int64
+	ClaseID            int64
+	ContenidoMarkdown  string
+	FechaCreacion      time.Time
+	FechaActualizacion time.Time
+}
+
+type ApunteResumen struct {
+	ApunteID           int64
+	ClaseID            int64
+	Extracto           string
+	FechaActualizacion time.Time
+}
