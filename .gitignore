@@ -340,3 +340,12 @@ Desktop.ini
 
 *.tmp
 *.temp
+.agents/
+AGENTS.md
+agents/
+.claude/
+CLAUDE.md
+claude/
+refs/
+docs/
+.codebase-memory/
