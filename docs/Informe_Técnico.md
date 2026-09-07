@@ -387,27 +387,27 @@ Enlaces directos a los paquetes publicados en GitHub Container Registry.
 
 ### Frontend
 
-**Enlace:** `[COLOCAR AQUÍ EL ENLACE AL PACKAGE frontend]`
+**Enlace:** [docker pull ghcr.io/036miguel/frontend:v1.2.0](https://ghcr.io)
 
 ### API Gateway
 
-**Enlace:** `[COLOCAR AQUÍ EL ENLACE AL PACKAGE api-gateway]`
+**Enlace:** [docker pull ghcr.io/036miguel/api-gateway\:v1.2.0](https://ghcr.io)
 
 ### Identity Service
 
-**Enlace:** `[COLOCAR AQUÍ EL ENLACE AL PACKAGE identity-service]`
+**Enlace:** [docker pull ghcr.io/036miguel/identity-service:v1.2.0](https://ghcr.io)
 
 ### Catalog Service
 
-**Enlace:** `[COLOCAR AQUÍ EL ENLACE AL PACKAGE catalog-service]`
+**Enlace:** [docker pull ghcr.io/036miguel/catalog-service:v1.2.0](https://ghcr.io)
 
 ### Playback Service
 
-**Enlace:** `[COLOCAR AQUÍ EL ENLACE AL PACKAGE playback-service]`
+**Enlace:** [docker pull ghcr.io/036miguel/playback-service:v1.2.0](https://ghcr.io)
 
 ### Analytics Service
 
-**Enlace:** `[COLOCAR AQUÍ EL ENLACE AL PACKAGE analytics-service]`
+**Enlace:** [docker pull ghcr.io/036miguel/analytics-service:v1.2.0](https://ghcr.io)
 
 
 ---
