@@ -3,7 +3,7 @@ import { playbackClient } from '../grpc/playbackClient';
 import { analyticsClient } from '../grpc/analyticsClient';
 import { catalogClient } from '../grpc/catalogClient';
 import { callGrpc } from '../grpc/identityClient';
-import { requireAuth, AuthenticatedRequest } from '../middleware/authMiddleware';
+import { requireAuth, requireRole, AuthenticatedRequest } from '../middleware/authMiddleware';
 
 export const playbackRouter = Router();
 
@@ -247,6 +247,127 @@ try {
     return res.status(response.success ? 200 : 404).json(response);
 } catch (err) {
     console.error('[api-gateway] Error en DELETE /playback/clases/:claseId/apunte:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de reproduccion no disponible.' });
+}
+});
+
+// ---------------------------------------------------------------
+// Foro de Dudas anclado al minuto exacto
+// El usuarioId siempre sale del JWT (req.usuarioId), nunca del cuerpo.
+// ---------------------------------------------------------------
+
+interface DudaAckGrpcResponse {
+success: boolean;
+message: string;
+dudaId: string;
+}
+
+interface RespuestaAckGrpcResponse {
+success: boolean;
+message: string;
+respuestaId: string;
+}
+
+interface ListarDudasGrpcResponse {
+items: unknown[];
+}
+
+playbackRouter.post('/clases/:claseId/dudas', async (req: AuthenticatedRequest, res: Response) => {
+const { segundoVideo, cuerpo } = req.body ?? {};
+
+if (typeof cuerpo !== 'string' || cuerpo.trim().length === 0) {
+    return res.status(400).json({ success: false, message: 'cuerpo es obligatorio.' });
+}
+if (segundoVideo === undefined || Number.isNaN(Number(segundoVideo)) || Number(segundoVideo) < 0) {
+    return res.status(400).json({ success: false, message: 'segundoVideo debe ser un numero mayor o igual a 0.' });
+}
+
+try {
+    const duracionSegundos = await resolverDuracionClase(req.params.claseId);
+
+    const response = await callGrpc<any, DudaAckGrpcResponse>(
+    playbackClient.crearDuda.bind(playbackClient),
+    {
+        usuarioId: req.usuarioId,
+        claseId: req.params.claseId,
+        segundoVideo: Math.floor(Number(segundoVideo)),
+        cuerpo,
+        duracionSegundos,
+    }
+    );
+
+    return res.status(response.success ? 201 : 400).json(response);
+} catch (err) {
+    console.error('[api-gateway] Error en POST /playback/clases/:claseId/dudas:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de reproduccion no disponible.' });
+}
+});
+
+playbackRouter.get('/clases/:claseId/dudas', async (req: AuthenticatedRequest, res: Response) => {
+try {
+    const response = await callGrpc<any, ListarDudasGrpcResponse>(
+    playbackClient.listarDudasPorClase.bind(playbackClient),
+    { claseId: req.params.claseId }
+    );
+
+    return res.status(200).json(response);
+} catch (err) {
+    console.error('[api-gateway] Error en GET /playback/clases/:claseId/dudas:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de reproduccion no disponible.' });
+}
+});
+
+playbackRouter.post('/dudas/:dudaId/respuestas', async (req: AuthenticatedRequest, res: Response) => {
+const { cuerpo } = req.body ?? {};
+
+if (typeof cuerpo !== 'string' || cuerpo.trim().length === 0) {
+    return res.status(400).json({ success: false, message: 'cuerpo es obligatorio.' });
+}
+
+try {
+    const response = await callGrpc<any, RespuestaAckGrpcResponse>(
+    playbackClient.responderDuda.bind(playbackClient),
+    { usuarioId: req.usuarioId, dudaId: req.params.dudaId, cuerpo }
+    );
+
+    return res.status(response.success ? 201 : 400).json(response);
+} catch (err) {
+    console.error('[api-gateway] Error en POST /playback/dudas/:dudaId/respuestas:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de reproduccion no disponible.' });
+}
+});
+
+// Solo staff (Catedratico / Auxiliar / Admin) puede verificar respuestas.
+playbackRouter.patch(
+'/respuestas/:respuestaId/verificar',
+requireRole('Catedratico', 'Auxiliar', 'Admin'),
+async (req: AuthenticatedRequest, res: Response) => {
+    const verificada = req.body?.verificada ?? true;
+
+    try {
+    const response = await callGrpc<any, RespuestaAckGrpcResponse>(
+        playbackClient.marcarRespuestaVerificada.bind(playbackClient),
+        { usuarioId: req.usuarioId, respuestaId: req.params.respuestaId, verificada: Boolean(verificada) }
+    );
+
+    return res.status(response.success ? 200 : 404).json(response);
+    } catch (err) {
+    console.error('[api-gateway] Error en PATCH /playback/respuestas/:respuestaId/verificar:', err);
+    return res.status(502).json({ success: false, message: 'Servicio de reproduccion no disponible.' });
+    }
+}
+);
+
+playbackRouter.delete('/dudas/:dudaId', async (req: AuthenticatedRequest, res: Response) => {
+try {
+    const response = await callGrpc<any, DudaAckGrpcResponse>(
+    playbackClient.eliminarDuda.bind(playbackClient),
+    { usuarioId: req.usuarioId, dudaId: req.params.dudaId }
+    );
+
+    return res.status(response.success ? 200 : 404).json(response);
+} catch (err) {
+    console.error('[api-gateway] Error en DELETE /playback/dudas/:dudaId:', err);
     return res.status(502).json({ success: false, message: 'Servicio de reproduccion no disponible.' });
 }
 });
