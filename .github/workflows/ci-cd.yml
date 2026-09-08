@@ -106,16 +106,28 @@ jobs:
         include:
           - image: frontend
             dockerfile: frontend/Dockerfile
+            # VITE_* se hornea en el bundle en tiempo de BUILD (Vite), no
+            # se puede cambiar despues en runtime — por eso va aqui y no
+            # como "environment:" en el compose. VITE_API_BASE_URL queda
+            # vacio a proposito (Caddy sirve /api/* del mismo origen).
+            build-args: |
+              VITE_API_BASE_URL=
+              VITE_GOOGLE_CLIENT_ID=${{ vars.VITE_GOOGLE_CLIENT_ID }}
           - image: api-gateway
             dockerfile: backend/api-gateway/Dockerfile
+            build-args: ""
           - image: identity-service
             dockerfile: backend/services/identity-service/Dockerfile
+            build-args: ""
           - image: catalog-service
             dockerfile: backend/services/catalog-service/Dockerfile
+            build-args: ""
           - image: playback-service
             dockerfile: backend/services/playback-service/Dockerfile
+            build-args: ""
           - image: analytics-service
             dockerfile: backend/services/analytics-service/Dockerfile
+            build-args: ""
     steps:
       - uses: actions/checkout@v4
 
@@ -146,5 +158,45 @@ jobs:
         with:
           context: .
           file: ${{ matrix.dockerfile }}
+          build-args: ${{ matrix.build-args }}
           push: true
-          tags: ghcr.io/${{ steps.vars.outputs.owner }}/${{ matrix.image }}:${{ github.ref_name }}
+          # Dos tags por imagen: el semantico formal (v2.0.0, exigido por
+          # el enunciado) Y "latest" — el servidor de desarrollo hace
+          # `docker compose pull` apuntando siempre a :latest, asi el CD
+          # no necesita tocar el .env de la VM en cada release.
+          tags: |
+            ghcr.io/${{ steps.vars.outputs.owner }}/${{ matrix.image }}:${{ github.ref_name }}
+            ghcr.io/${{ steps.vars.outputs.owner }}/${{ matrix.image }}:latest
+
+  deploy-dev-vm:
+    name: Deploy · VM de desarrollo (GCP)
+    needs: build-and-push
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Necesario para que el GITHUB_TOKEN de ESTE job pueda autenticar
+      # el `docker login` que se ejecuta DENTRO de la VM via SSH (solo
+      # lectura — la VM nunca necesita publicar imagenes, solo bajarlas).
+      packages: read
+    steps:
+      - name: Conectar por SSH y desplegar
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.DEV_VM_HOST }}
+          username: ${{ secrets.DEV_VM_USER }}
+          key: ${{ secrets.DEV_VM_SSH_KEY }}
+          script: |
+            set -e
+            cd ~/SA_PROYECTO_G2
+
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+            # Requisito explicito: el servidor SOLO descarga imagenes ya
+            # publicadas — jamas construye nada localmente.
+            docker compose -f docker-compose.dev.yml pull
+
+            docker compose -f docker-compose.dev.yml up -d --remove-orphans
+
+            # Limpieza de capas/imagenes huerfanas de despliegues previos.
+            docker image prune -f
