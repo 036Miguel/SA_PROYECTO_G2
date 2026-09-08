@@ -102,10 +102,15 @@ func (s *ForoService) MarcarRespuestaVerificada(ctx context.Context, usuarioID, 
 	if usuarioID <= 0 || respuestaID <= 0 {
 		return fmt.Errorf("usuario_id y respuesta_id son obligatorios")
 	}
-	if _, err := s.foroRepo.ObtenerRespuesta(ctx, respuestaID); err != nil {
+	resp, err := s.foroRepo.ObtenerRespuesta(ctx, respuestaID)
+	if err != nil {
 		return err
 	}
-	return s.foroRepo.MarcarRespuestaVerificada(ctx, respuestaID, usuarioID, verificada)
+	if err := s.foroRepo.MarcarRespuestaVerificada(ctx, respuestaID, usuarioID, verificada); err != nil {
+		return err
+	}
+	// Mantiene duda.resuelta coherente con si queda alguna respuesta verificada.
+	return s.foroRepo.RecalcularResuelta(ctx, resp.DudaID)
 }
 
 func (s *ForoService) EliminarDuda(ctx context.Context, usuarioID, dudaID int64) error {

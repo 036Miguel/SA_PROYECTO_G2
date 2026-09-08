@@ -24,6 +24,9 @@ type ForoRepository interface {
 	CrearRespuesta(ctx context.Context, r domain.Respuesta) (int64, error)
 	ObtenerRespuesta(ctx context.Context, respuestaID int64) (*domain.Respuesta, error)
 	MarcarRespuestaVerificada(ctx context.Context, respuestaID, verificadaPorUsuarioID int64, verificada bool) error
+	// RecalcularResuelta deja duda.resuelta en 1 si la duda tiene al
+	// menos una respuesta verificada, y en 0 si no.
+	RecalcularResuelta(ctx context.Context, dudaID int64) error
 	EliminarDuda(ctx context.Context, dudaID int64) error
 }
 
@@ -216,6 +219,19 @@ func (r *mysqlForoRepository) MarcarRespuestaVerificada(ctx context.Context, res
 		return ErrRespuestaNotFound
 	}
 	return nil
+}
+
+func (r *mysqlForoRepository) RecalcularResuelta(ctx context.Context, dudaID int64) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE duda
+		 SET resuelta = EXISTS (
+			 SELECT 1 FROM duda_respuesta
+			 WHERE duda_id_ref = duda.duda_id AND es_respuesta_verificada = 1
+		 )
+		 WHERE duda_id = ?`,
+		dudaID,
+	)
+	return err
 }
 
 func (r *mysqlForoRepository) EliminarDuda(ctx context.Context, dudaID int64) error {

@@ -129,6 +129,7 @@ func (f *fakeForoRepo) ObtenerRespuesta(_ context.Context, _ int64) (*domain.Res
 func (f *fakeForoRepo) MarcarRespuestaVerificada(_ context.Context, _, _ int64, _ bool) error {
 	return repository.ErrRespuestaNotFound
 }
+func (f *fakeForoRepo) RecalcularResuelta(_ context.Context, _ int64) error { return nil }
 func (f *fakeForoRepo) EliminarDuda(_ context.Context, _ int64) error {
 	return repository.ErrDudaNotFound
 }
