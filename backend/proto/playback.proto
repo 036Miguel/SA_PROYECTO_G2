@@ -17,6 +17,13 @@ service PlaybackService {
   rpc ObtenerApunte (ObtenerApunteRequest) returns (ObtenerApunteResponse);
   rpc ListarMisApuntes (ListarMisApuntesRequest) returns (ListarMisApuntesResponse);
   rpc EliminarApunte (EliminarApunteRequest) returns (ApunteAck);
+
+  // Foro de Dudas anclado al minuto exacto.
+  rpc CrearDuda (CrearDudaRequest) returns (DudaAck);
+  rpc ListarDudasPorClase (ListarDudasPorClaseRequest) returns (ListarDudasResponse);
+  rpc ResponderDuda (ResponderDudaRequest) returns (RespuestaAck);
+  rpc MarcarRespuestaVerificada (MarcarRespuestaVerificadaRequest) returns (RespuestaAck);
+  rpc EliminarDuda (EliminarDudaRequest) returns (DudaAck);
 }
 
 // Evento crudo de reproduccion (log append-only): play, pause, seek, stop.
@@ -129,4 +136,79 @@ message ListarMisApuntesResponse {
 message EliminarApunteRequest {
   int64 usuario_id = 1;
   int64 clase_id = 2;
+}
+
+// ---------------------------------------------------------------
+// Foro de Dudas anclado al minuto exacto
+// ---------------------------------------------------------------
+
+// Publica una pregunta anclada a un segundo exacto de la clase.
+message CrearDudaRequest {
+  int64 usuario_id = 1;
+  int64 clase_id = 2;
+  int32 segundo_video = 3;
+  string cuerpo = 4;
+  int32 duracion_segundos = 5; // el Gateway la resuelve contra catalog-service
+}
+
+message DudaAck {
+  bool success = 1;
+  string message = 2;
+  int64 duda_id = 3;
+}
+
+message ListarDudasPorClaseRequest {
+  int64 clase_id = 1;
+}
+
+message Respuesta {
+  int64 respuesta_id = 1;
+  int64 duda_id = 2;
+  int64 autor_usuario_id = 3;
+  string cuerpo = 4;
+  bool es_respuesta_verificada = 5;
+  int64 verificada_por_usuario_id = 6;
+  string fecha_creacion = 7; // ISO 8601
+}
+
+message Duda {
+  int64 duda_id = 1;
+  int64 clase_id = 2;
+  int64 autor_usuario_id = 3;
+  int32 segundo_video = 4;
+  string cuerpo = 5;
+  bool resuelta = 6;
+  string fecha_creacion = 7; // ISO 8601
+  repeated Respuesta respuestas = 8;
+}
+
+message ListarDudasResponse {
+  repeated Duda items = 1;
+}
+
+// Agrega una respuesta al hilo de una duda.
+message ResponderDudaRequest {
+  int64 usuario_id = 1;
+  int64 duda_id = 2;
+  string cuerpo = 3;
+}
+
+message RespuestaAck {
+  bool success = 1;
+  string message = 2;
+  int64 respuesta_id = 3;
+}
+
+// Marca/desmarca una respuesta como verificada. El rol de quien
+// verifica (catedratico/auxiliar/administrador) lo valida el Gateway.
+message MarcarRespuestaVerificadaRequest {
+  int64 usuario_id = 1;
+  int64 respuesta_id = 2;
+  bool verificada = 3;
+}
+
+// Solo el autor de la duda puede eliminarla.
+message EliminarDudaRequest {
+  int64 usuario_id = 1;
+  int64 duda_id = 2;
 }
