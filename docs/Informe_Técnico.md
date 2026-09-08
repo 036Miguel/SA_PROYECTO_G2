@@ -470,21 +470,24 @@ Enlaces directos a los paquetes publicados en GitHub Container Registry.
 En esta sección se muestran capturas de pantalla que evidencian la correcta integración del foro de dudas en el cuaderno de notas.
 
 ## 13.1 Publicación de preguntas técnicas vinculadas al segundo exacto del video en reproducción. 
+En esta sección se muestra la evidencia de que los estudiantes pueden publicar preguntas técnicas vinculadas al segundo exacto del video en reproducción.
 
-![Limpieza](../img/xxxxxxx.png)
+![Limpieza](../img/duda1.png)
 
 
 ---
 
 ## 13.2 Marcadores visuales interactivos en la barra de progreso que previsualizan la duda al pasar el cursor. 
+Acá se muestra la evidencia de que los estudiantes pueden visualizar marcadores visuales interactivos en la barra de progreso que previsualizan la duda al pasar el cursor.
 
-![Limpieza](../img/xxxxxxx.png)
+![Limpieza](../img/duda2.png)
 
 ---
 
 ## 13.3 Hilo de respuestas para catedráticos, auxiliares y estudiantes, con opción de marcar "Respuesta Verificada".  
+El catedrático o auxiliar puede responder a la duda y marcar la respuesta como "Respuesta Verificada". Esto permite que los estudiantes puedan identificar rápidamente la respuesta correcta a su duda.
 
-![Limpieza](../img/xxxxxxx.png)
+![Limpieza](../img/duda3.png)
 
 
 ---
