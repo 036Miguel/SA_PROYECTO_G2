@@ -20,33 +20,75 @@ El pipeline está definido mediante un workflow de GitHub Actions denominado **C
 El flujo general implementado es:
 
 ```text
-Pull Request
-     │
-     ▼
-┌──────────────────────────────┐
-│       GitHub Actions         │
-└──────────────┬───────────────┘
-               │
-       ┌───────┴────────┐
-       │                │
-       ▼                ▼
-   CI / Tests       Push de Tag
-       │             v*.*.*
-       │                │
-       ▼                ▼
-┌──────────────┐   Espera que los
-│ 4 suites de  │   4 tests pasen
-│   pruebas    │──────────┐
-└──────┬───────┘          │
-       │                   ▼
-       │              Build Docker
-       │                   │
-       │                   ▼
-       │              Push a GHCR
-       │                   │
-       ▼                   ▼
-    PASS ✓             Imágenes
-                       publicadas
+                    ┌──────────────────────┐
+                    │     Pull Request     │
+                    │    → main/develop    │
+                    └──────────┬───────────┘
+                               │
+                               ▼
+                    ┌──────────────────────┐
+                    │    GitHub Actions     │
+                    │         CI            │
+                    └──────────┬───────────┘
+                               │
+                 ┌─────────────┼─────────────┐
+                 │             │             │
+                 ▼             ▼             ▼
+          ┌────────────┐ ┌────────────┐ ┌────────────┐
+          │  Catalog   │ │ Identity   │ │  Playback  │
+          │    Test    │ │    Test    │ │    Test    │
+          └─────┬──────┘ └─────┬──────┘ └─────┬──────┘
+                │              │              │
+                └──────────────┼──────────────┘
+                               │
+                               ▼
+                       ┌──────────────┐
+                       │  Analytics   │
+                       │     Test     │
+                       └──────┬───────┘
+                              │
+                              ▼
+                         ┌─────────┐
+                         │ PASS ✓  │
+                         └─────────┘
+
+
+              ─ ─ ─ ─ ─ Flujo de Release ─ ─ ─ ─ ─
+
+                    ┌──────────────────────┐
+                    │   Push de Tag        │
+                    │      v*.*.*          │
+                    └──────────┬───────────┘
+                               │
+                               ▼
+                    ┌──────────────────────┐
+                    │ Espera a que los     │
+                    │ 4 tests sean PASS ✓  │
+                    └──────────┬───────────┘
+                               │
+                               ▼
+                    ┌──────────────────────┐
+                    │    Build Docker      │
+                    │     Images × 6       │
+                    └──────────┬───────────┘
+                               │
+                               ▼
+                    ┌──────────────────────┐
+                    │     Push a GHCR      │
+                    │   :v*.*.* + :latest  │
+                    └──────────┬───────────┘
+                               │
+                               ▼
+                    ┌──────────────────────┐
+                    │   Deploy a VM GCP    │
+                    │       vía SSH        │
+                    └──────────┬───────────┘
+                               │
+                               ▼
+                    ┌──────────────────────┐
+                    │ docker compose pull  │
+                    │ docker compose up -d │
+                    └──────────────────────┘
 ```
 
 ---
@@ -379,120 +421,175 @@ playback-service
 analytics-service
 ```
 
+# 11. Despliege en la VM de GCP
+En esta parte se muestra la evidencia de que el despliegue en la VM de GCP se realizó correctamente.
+
+![Limpieza](../img/despliegeVM.png)
+
+Imagen que muestra la ejecución de los comandos `docker compose pull` y `docker compose up -d --remove-orphans` en la VM de GCP.
+
+![Limpieza](../img/imagenesVm.png)
+
+
+
 ---
 
-# 11. Enlaces al Registry
+# 12. Enlaces al Registry
 
 Enlaces directos a los paquetes publicados en GitHub Container Registry.
 
 ### Frontend
 
-**Enlace:** [docker pull ghcr.io/036miguel/frontend:v1.2.0](https://ghcr.io)
+**Enlace:** [docker pull ghcr.io/036miguel/frontend:v1.3.0](https://ghcr.io)
 
 ### API Gateway
 
-**Enlace:** [docker pull ghcr.io/036miguel/api-gateway\:v1.2.0](https://ghcr.io)
+**Enlace:** [docker pull ghcr.io/036miguel/api-gateway\:v1.3.0](https://ghcr.io)
 
 ### Identity Service
 
-**Enlace:** [docker pull ghcr.io/036miguel/identity-service:v1.2.0](https://ghcr.io)
+**Enlace:** [docker pull ghcr.io/036miguel/identity-service:v1.3.0](https://ghcr.io)
 
 ### Catalog Service
 
-**Enlace:** [docker pull ghcr.io/036miguel/catalog-service:v1.2.0](https://ghcr.io)
+**Enlace:** [docker pull ghcr.io/036miguel/catalog-service:v1.3.0](https://ghcr.io)
 
 ### Playback Service
 
-**Enlace:** [docker pull ghcr.io/036miguel/playback-service:v1.2.0](https://ghcr.io)
+**Enlace:** [docker pull ghcr.io/036miguel/playback-service:v1.3.0](https://ghcr.io)
 
 ### Analytics Service
 
-**Enlace:** [docker pull ghcr.io/036miguel/analytics-service:v1.2.0](https://ghcr.io)
+**Enlace:** [docker pull ghcr.io/036miguel/analytics-service:v1.3.0](https://ghcr.io)
 
 
 ---
 
-# 12. Cuaderno de Notas
+# 13. Foro de dudas anclado al minuto exacto 
 
-Evidencias del funcionamiento del sistema, se muestra que el **cuaderno de notas** funciona correctamente.
+En esta sección se muestran capturas de pantalla que evidencian la correcta integración del foro de dudas en el cuaderno de notas.
 
-La evidencia incluye las operaciones principales implementadas en el cuaderno.
+## 13.1 Publicación de preguntas técnicas vinculadas al segundo exacto del video en reproducción. 
 
-## 12.1 Visualización del Cuaderno
-
-![Limpieza](../img/notas1.png)
+![Limpieza](../img/xxxxxxx.png)
 
 
 ---
 
-## 12.2 Creación de una Nota
+## 13.2 Marcadores visuales interactivos en la barra de progreso que previsualizan la duda al pasar el cursor. 
 
-Creación de una nueva nota correctamente.
-
-![Limpieza](../img/notas2.png)
+![Limpieza](../img/xxxxxxx.png)
 
 ---
 
-## 12.3 Edición de una Nota
+## 13.3 Hilo de respuestas para catedráticos, auxiliares y estudiantes, con opción de marcar "Respuesta Verificada".  
 
-Demostración que una nota existente puede modificarse.
+![Limpieza](../img/xxxxxxx.png)
 
-![Limpieza](../img/notas3.png)
-
----
-
-## 12.4 Eliminación de una Nota
-
-Demostración que una nota puede eliminarse correctamente.
-
-![Limpieza](../img/notas4.png)
 
 ---
 
-# 13. Flujo de Integración y Publicación
+# 14. Flujo de Integración y Publicación
 
 El flujo completo implementado puede resumirse de la siguiente manera:
 
 ```text
+┌───────────────────────┐
+│      DEVELOPER        │
+└───────────┬───────────┘
+            │
+            │ Pull Request
+            ▼
+┌──────────────────────────────┐
+│        GitHub Actions        │
+│             CI               │
+└──────────────┬───────────────┘
+               │
+       ┌───────┼────────┬──────────┐
+       │       │        │          │
+       ▼       ▼        ▼          ▼
+┌──────────┐ ┌────────┐ ┌────────┐ ┌───────────┐
+│ Catalog  │ │Identity│ │Playback│ │ Analytics │
+│  Test    │ │  Test  │ │  Test  │ │   Test    │
+│ TypeScript│ │TS     │ │  Go    │ │  Python   │
+└─────┬────┘ └───┬────┘ └───┬────┘ └─────┬─────┘
+      │          │          │             │
+      └──────────┴──────────┴─────────────┘
+                         │
+                         │ Todos PASS ✓
+                         ▼
+                 ┌─────────────────┐
+                 │  Push Tag       │
+                 │    v*.*.*       │
+                 └────────┬────────┘
+                          │
+                          ▼
+              ┌────────────────────────┐
+              │    Build & Push Job    │
+              │    needs: 4 tests      │
+              └────────────┬───────────┘
+                           │
+                           ▼
+              ┌────────────────────────┐
+              │       Docker Build     │
+              │                        │
+              │  ┌──────────────────┐  │
+              │  │ frontend         │  │
+              │  │ api-gateway      │  │
+              │  │ identity-service │  │
+              │  │ catalog-service  │  │
+              │  │ playback-service │  │
+              │  │ analytics-service│  │
+              │  └──────────────────┘  │
+              └────────────┬───────────┘
+                           │
+                           ▼
+              ┌────────────────────────┐
+              │       GHCR Login       │
+              │  GITHUB_TOKEN          │
+              │  packages: write      │
+              └────────────┬───────────┘
+                           │
+                           ▼
+              ┌────────────────────────┐
+              │     GitHub GHCR        │
+              │      Registry          │
+              └────────────┬───────────┘
+                           │
+                 ┌─────────┴─────────┐
+                 │                   │
+                 ▼                   ▼
+          :v*.*.*               :latest
+                 │                   │
+                 └─────────┬─────────┘
+                           │
+                           ▼
+              ┌────────────────────────┐
+              │    Deploy Dev VM       │
+              │       GCP              │
+              └────────────┬───────────┘
+                           │
+                     SSH mediante
+                   appleboy/ssh-action
+                           │
+                           ▼
+              ┌────────────────────────┐
+              │       VM GCP           │
+              │                        │
+              │ docker login ghcr.io   │
+              │          │             │
+              │          ▼             │
+              │ docker compose pull    │
+              │          │             │
+              │          ▼             │
+              │ docker compose up -d   │
+              │    --remove-orphans    │
+              └────────────┬───────────┘
+                           │
+                           ▼
                   ┌─────────────────┐
-                  │   Pull Request  │
-                  │  main / develop │
-                  └────────┬────────┘
-                           │
-                           ▼
-              ┌─────────────────────────┐
-              │     GitHub Actions      │
-              └────────────┬────────────┘
-                           │
-           ┌───────────────┼────────────────┐
-           │               │                │
-           ▼               ▼                ▼
-      Catalog Test    Identity Test    Playback Test
-           │               │                │
-           └───────────────┼────────────────┘
-                           │
-                           ▼
-                    Analytics Test
-                           │
-                           ▼
-                     Todos pasan ✓
-                           │
-                           ▼
-                    Tag v*.*.* creado
-                           │
-                           ▼
-                 Build Docker Images
-                           │
-                           ▼
-                Login a GitHub GHCR
-                           │
-                           ▼
-                  Push de imágenes
-                           │
-                           ▼
-                    GHCR Registry
-                           │
-             ┌─────────────┼──────────────┐
-             ▼             ▼              ▼
-          frontend     api-gateway     microservicios
+                  │   Aplicación    │
+                  │   desplegada    │
+                  │      ✓          │
+                  └─────────────────┘
 ```
