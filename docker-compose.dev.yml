@@ -1,3 +1,26 @@
+# ============================================================
+# docker-compose.dev.yml — entorno de desarrollo
+# ============================================================
+# Sirve para DOS cosas distintas, a proposito con el MISMO archivo:
+#
+# 1. Desarrollo activo en tu maquina: `docker compose -f
+#    docker-compose.dev.yml up --build` — usa el bloque `build:` de
+#    cada servicio, compila desde el Dockerfile local.
+#
+# 2. Servidor de desarrollo remoto (VM en GCP): el pipeline de CD
+#    SOLO corre `docker compose -f docker-compose.dev.yml pull` +
+#    `up -d` — NUNCA `--build` ni `docker compose build`. `pull`
+#    ignora por completo el bloque `build:` y descarga la imagen ya
+#    publicada en GHCR (bloque `image:`) para el tag indicado por
+#    IMAGE_TAG (por defecto "latest" = el ultimo release publicado).
+#    Esto cumple la restriccion de "prohibido construir imagenes en
+#    el servidor" de forma estructural, no solo por disciplina.
+#
+# IMAGE_TAG y las demas variables se leen de un .env en la raiz del
+# proyecto (no versionado) — en la VM, ese .env solo necesita
+# IMAGE_TAG=latest (o un tag especifico si quieres fijar una version).
+# ============================================================
+
 services:
   mysql-db:
     image: mysql:8.0
@@ -24,6 +47,7 @@ services:
     build:
       context: .
       dockerfile: backend/services/identity-service/Dockerfile
+    image: ghcr.io/036miguel/identity-service:${IMAGE_TAG:-latest}
     container_name: identity-service
     env_file:
       - ./backend/services/identity-service/.env
@@ -42,6 +66,7 @@ services:
     build:
       context: .
       dockerfile: backend/api-gateway/Dockerfile
+    image: ghcr.io/036miguel/api-gateway:${IMAGE_TAG:-latest}
     container_name: api-gateway
     env_file:
       - ./backend/api-gateway/.env
@@ -70,6 +95,7 @@ services:
     build:
       context: .
       dockerfile: backend/services/playback-service/Dockerfile
+    image: ghcr.io/036miguel/playback-service:${IMAGE_TAG:-latest}
     container_name: playback-service
     env_file:
       - ./backend/services/playback-service/.env
@@ -101,6 +127,7 @@ services:
     build:
       context: .
       dockerfile: backend/services/analytics-service/Dockerfile
+    image: ghcr.io/036miguel/analytics-service:${IMAGE_TAG:-latest}
     container_name: analytics-service
     env_file:
       - ./backend/services/analytics-service/.env
@@ -126,6 +153,7 @@ services:
     build:
       context: .
       dockerfile: backend/services/catalog-service/Dockerfile
+    image: ghcr.io/036miguel/catalog-service:${IMAGE_TAG:-latest}
     container_name: catalog-service
     env_file:
       - ./backend/services/catalog-service/.env
@@ -134,12 +162,38 @@ services:
       DB_PORT: "3306"
       DB_NAME: catalog_db
       IDENTITY_SERVICE_URL: identity-service:50051
-      FRONTEND_BASE_URL: http://localhost:5173
+      # Local: Vite corriendo aparte (npm run dev). VM: sobreescribe en
+      # el .env de la raiz con la IP/dominio publico del frontend.
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5173}
     depends_on:
       mysql-db:
         condition: service_healthy
       identity-service:
         condition: service_started
+    networks:
+      - vod-network
+    restart: unless-stopped
+
+  # Solo tiene sentido levantarlo cuando se corre TODO en la misma VM
+  # (no en desarrollo local, donde el frontend corre aparte con
+  # `npm run dev`). Su Caddyfile ya hace reverse proxy de /api/* hacia
+  # api-gateway:8080 dentro de esta misma red — mismo origen, cero
+  # configuracion de CORS.
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_API_BASE_URL: ""
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+    image: ghcr.io/036miguel/frontend:${IMAGE_TAG:-latest}
+    container_name: frontend
+    environment:
+      DOMAIN: ${FRONTEND_DOMAIN:-:80}
+    depends_on:
+      - api-gateway
+    ports:
+      - "${FRONTEND_PORT:-80}:80"
     networks:
       - vod-network
     restart: unless-stopped
