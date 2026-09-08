@@ -12,6 +12,7 @@ import { YouTubePlayer, YouTubePlayerHandle } from '../components/YouTubePlayer'
 import { ChapterMarkers } from '../components/ChapterMarkers';
 import { AttachmentList } from '../components/AttachmentList';
 import { NotesEditor } from '../components/NotesEditor';
+import { ForoDudas } from '../components/ForoDudas';
 
 const AUTOSAVE_INTERVAL_MS = 15_000;
 
@@ -287,6 +288,13 @@ export function ClaseDetailPage() {
             <NotesEditor
                 claseId={claseId}
                 tituloClase={detalle.resumen.titulo}
+                getCurrentTime={() => playerRef.current?.getCurrentTime() ?? 0}
+                onSeek={(segundos) => playerRef.current?.seekTo(segundos)}
+            />
+
+            <ForoDudas
+                claseId={claseId}
+                duracionSegundos={detalle.resumen.duracionSegundos}
                 getCurrentTime={() => playerRef.current?.getCurrentTime() ?? 0}
                 onSeek={(segundos) => playerRef.current?.seekTo(segundos)}
             />
