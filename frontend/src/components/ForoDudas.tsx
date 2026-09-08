@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { BadgeCheck, CheckCircle2, MessageCircleQuestion, Send, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { playbackApi, DudaForoBody } from '../api/playbackApi';
@@ -7,6 +7,9 @@ import { formatClock } from '../utils/format';
 interface ForoDudasProps {
     claseId: number;
     duracionSegundos: number;
+    dudas: DudaForoBody[];
+    cargando: boolean;
+    recargar: () => Promise<void>;
     getCurrentTime: () => number;
     onSeek: (segundos: number) => void;
 }
@@ -15,15 +18,21 @@ const ROLES_STAFF = ['Catedratico', 'Auxiliar', 'Admin'];
 
 type Estado = { tipo: 'ok' | 'error'; texto: string } | null;
 
-export function ForoDudas({ claseId, duracionSegundos, getCurrentTime, onSeek }: ForoDudasProps) {
+export function ForoDudas({
+    claseId,
+    duracionSegundos,
+    dudas,
+    cargando,
+    recargar,
+    getCurrentTime,
+    onSeek,
+}: ForoDudasProps) {
     const { user } = useAuth();
     const esStaff = useMemo(
         () => (user?.roles ?? []).some((r) => ROLES_STAFF.includes(r)),
         [user],
     );
 
-    const [dudas, setDudas] = useState<DudaForoBody[]>([]);
-    const [cargando, setCargando] = useState(true);
     const [estado, setEstado] = useState<Estado>(null);
 
     // Formulario de nueva duda.
@@ -34,18 +43,6 @@ export function ForoDudas({ claseId, duracionSegundos, getCurrentTime, onSeek }:
     // Caja de respuesta abierta (dudaId) y su texto.
     const [respondiendo, setRespondiendo] = useState<string | null>(null);
     const [cuerpoRespuesta, setCuerpoRespuesta] = useState('');
-
-    const recargar = useCallback(async () => {
-        const res = await playbackApi.listarDudas(claseId);
-        if (res.ok) {
-            setDudas(res.data.items ?? []);
-        }
-        setCargando(false);
-    }, [claseId]);
-
-    useEffect(() => {
-        void recargar();
-    }, [recargar]);
 
     function anclarEnMinutoActual() {
         setSegundoNueva(Math.floor(getCurrentTime()));
