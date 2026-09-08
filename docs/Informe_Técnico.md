@@ -593,3 +593,11 @@ El flujo completo implementado puede resumirse de la siguiente manera:
                   │      ✓          │
                   └─────────────────┘
 ```
+
+# 15. Despliege en la vm
+Aca se mmuestra la correctitud del despliegue en la vm de gcp, se muestra la ejecucion de los comandos docker. En el sigueinte ip se encuantra el frontend desplegado
+
+```bash
+http://34.171.54.112/login
+```
+![Limpieza](../img/loginvm.png)
