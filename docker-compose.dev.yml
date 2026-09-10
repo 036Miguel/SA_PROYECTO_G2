@@ -36,10 +36,19 @@ services:
       # oficial de MySQL).
       - ./backend/sql:/docker-entrypoint-initdb.d
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-rootpassword}"]
+      # "-h localhost" hace que el cliente de mysql use el SOCKET Unix,
+      # que el servidor TEMPORAL de inicializacion tambien expone —
+      # eso reporta "healthy" antes de que el servidor real quede
+      # escuchando en el puerto TCP 3306 (mientras aun corren los ~24
+      # scripts de backend/sql/ en un volumen nuevo). Los servicios que
+      # dependen de "service_healthy" arrancaban antes de tiempo y
+      # fallaban con "connection refused". "-h 127.0.0.1" fuerza TCP
+      # real, contra el servidor definitivo.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-rootpassword}"]
       interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 30
+      start_period: 60s
     networks:
       - vod-network
 

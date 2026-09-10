@@ -108,14 +108,41 @@ func (f *fakeHistorialRepo) FindRecienteByUsuario(_ context.Context, _ int64, _ 
 	return nil, nil
 }
 
+// fakeForoRepo es un stub minimo para que el servidor gRPC compile en
+// las pruebas de apuntes/checkpoints. Las pruebas del Foro traen su
+// propio fake con estado (foro_service_test.go / server_foro_test.go).
+type fakeForoRepo struct{}
+
+func (f *fakeForoRepo) CrearDuda(_ context.Context, _ domain.Duda) (int64, error) { return 1, nil }
+func (f *fakeForoRepo) ListarDudasPorClase(_ context.Context, _ int64) ([]domain.Duda, error) {
+	return nil, nil
+}
+func (f *fakeForoRepo) ObtenerDuda(_ context.Context, _ int64) (*domain.Duda, error) {
+	return nil, repository.ErrDudaNotFound
+}
+func (f *fakeForoRepo) CrearRespuesta(_ context.Context, _ domain.Respuesta) (int64, error) {
+	return 1, nil
+}
+func (f *fakeForoRepo) ObtenerRespuesta(_ context.Context, _ int64) (*domain.Respuesta, error) {
+	return nil, repository.ErrRespuestaNotFound
+}
+func (f *fakeForoRepo) MarcarRespuestaVerificada(_ context.Context, _, _ int64, _ bool) error {
+	return repository.ErrRespuestaNotFound
+}
+func (f *fakeForoRepo) RecalcularResuelta(_ context.Context, _ int64) error { return nil }
+func (f *fakeForoRepo) EliminarDuda(_ context.Context, _ int64) error {
+	return repository.ErrDudaNotFound
+}
+
 func setupGRPCTestServer(t *testing.T) (pb.PlaybackServiceClient, *fakeApunteRepo, func()) {
 	t.Helper()
 
 	apunteRepo := newFakeApunteRepo()
 	apunteSvc := service.NewApunteService(apunteRepo)
 	playbackSvc := service.NewPlaybackService(&fakeEventoRepo{}, &fakeCheckpointRepo{}, &fakeHistorialRepo{})
+	foroSvc := service.NewForoService(&fakeForoRepo{})
 
-	srv := NewServer(playbackSvc, apunteSvc)
+	srv := NewServer(playbackSvc, apunteSvc, foroSvc)
 
 	lis := bufconn.Listen(bufSize)
 	baseServer := grpc.NewServer()
