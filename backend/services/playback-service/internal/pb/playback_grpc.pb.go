@@ -19,14 +19,19 @@ import (
 const _ = grpc.SupportPackageIsVersion8
 
 const (
-	PlaybackService_RegisterEvent_FullMethodName        = "/playback.PlaybackService/RegisterEvent"
-	PlaybackService_SaveCheckpoint_FullMethodName       = "/playback.PlaybackService/SaveCheckpoint"
-	PlaybackService_GetCheckpoint_FullMethodName        = "/playback.PlaybackService/GetCheckpoint"
-	PlaybackService_GetHistorialReciente_FullMethodName = "/playback.PlaybackService/GetHistorialReciente"
-	PlaybackService_GuardarApunte_FullMethodName        = "/playback.PlaybackService/GuardarApunte"
-	PlaybackService_ObtenerApunte_FullMethodName        = "/playback.PlaybackService/ObtenerApunte"
-	PlaybackService_ListarMisApuntes_FullMethodName     = "/playback.PlaybackService/ListarMisApuntes"
-	PlaybackService_EliminarApunte_FullMethodName       = "/playback.PlaybackService/EliminarApunte"
+	PlaybackService_RegisterEvent_FullMethodName             = "/playback.PlaybackService/RegisterEvent"
+	PlaybackService_SaveCheckpoint_FullMethodName            = "/playback.PlaybackService/SaveCheckpoint"
+	PlaybackService_GetCheckpoint_FullMethodName             = "/playback.PlaybackService/GetCheckpoint"
+	PlaybackService_GetHistorialReciente_FullMethodName      = "/playback.PlaybackService/GetHistorialReciente"
+	PlaybackService_GuardarApunte_FullMethodName             = "/playback.PlaybackService/GuardarApunte"
+	PlaybackService_ObtenerApunte_FullMethodName             = "/playback.PlaybackService/ObtenerApunte"
+	PlaybackService_ListarMisApuntes_FullMethodName          = "/playback.PlaybackService/ListarMisApuntes"
+	PlaybackService_EliminarApunte_FullMethodName            = "/playback.PlaybackService/EliminarApunte"
+	PlaybackService_CrearDuda_FullMethodName                 = "/playback.PlaybackService/CrearDuda"
+	PlaybackService_ListarDudasPorClase_FullMethodName       = "/playback.PlaybackService/ListarDudasPorClase"
+	PlaybackService_ResponderDuda_FullMethodName             = "/playback.PlaybackService/ResponderDuda"
+	PlaybackService_MarcarRespuestaVerificada_FullMethodName = "/playback.PlaybackService/MarcarRespuestaVerificada"
+	PlaybackService_EliminarDuda_FullMethodName              = "/playback.PlaybackService/EliminarDuda"
 )
 
 // PlaybackServiceClient is the client API for PlaybackService service.
@@ -41,11 +46,16 @@ type PlaybackServiceClient interface {
 	SaveCheckpoint(ctx context.Context, in *SaveCheckpointRequest, opts ...grpc.CallOption) (*SaveCheckpointResponse, error)
 	GetCheckpoint(ctx context.Context, in *GetCheckpointRequest, opts ...grpc.CallOption) (*GetCheckpointResponse, error)
 	GetHistorialReciente(ctx context.Context, in *GetHistorialRecienteRequest, opts ...grpc.CallOption) (*GetHistorialRecienteResponse, error)
-	// --- Fase 2 / Practica 5: Cuaderno de Apuntes Markdown ---
 	GuardarApunte(ctx context.Context, in *GuardarApunteRequest, opts ...grpc.CallOption) (*ApunteAck, error)
 	ObtenerApunte(ctx context.Context, in *ObtenerApunteRequest, opts ...grpc.CallOption) (*ObtenerApunteResponse, error)
 	ListarMisApuntes(ctx context.Context, in *ListarMisApuntesRequest, opts ...grpc.CallOption) (*ListarMisApuntesResponse, error)
 	EliminarApunte(ctx context.Context, in *EliminarApunteRequest, opts ...grpc.CallOption) (*ApunteAck, error)
+	// Foro de Dudas anclado al minuto exacto.
+	CrearDuda(ctx context.Context, in *CrearDudaRequest, opts ...grpc.CallOption) (*DudaAck, error)
+	ListarDudasPorClase(ctx context.Context, in *ListarDudasPorClaseRequest, opts ...grpc.CallOption) (*ListarDudasResponse, error)
+	ResponderDuda(ctx context.Context, in *ResponderDudaRequest, opts ...grpc.CallOption) (*RespuestaAck, error)
+	MarcarRespuestaVerificada(ctx context.Context, in *MarcarRespuestaVerificadaRequest, opts ...grpc.CallOption) (*RespuestaAck, error)
+	EliminarDuda(ctx context.Context, in *EliminarDudaRequest, opts ...grpc.CallOption) (*DudaAck, error)
 }
 
 type playbackServiceClient struct {
@@ -136,6 +146,56 @@ func (c *playbackServiceClient) EliminarApunte(ctx context.Context, in *Eliminar
 	return out, nil
 }
 
+func (c *playbackServiceClient) CrearDuda(ctx context.Context, in *CrearDudaRequest, opts ...grpc.CallOption) (*DudaAck, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DudaAck)
+	err := c.cc.Invoke(ctx, PlaybackService_CrearDuda_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *playbackServiceClient) ListarDudasPorClase(ctx context.Context, in *ListarDudasPorClaseRequest, opts ...grpc.CallOption) (*ListarDudasResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListarDudasResponse)
+	err := c.cc.Invoke(ctx, PlaybackService_ListarDudasPorClase_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *playbackServiceClient) ResponderDuda(ctx context.Context, in *ResponderDudaRequest, opts ...grpc.CallOption) (*RespuestaAck, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RespuestaAck)
+	err := c.cc.Invoke(ctx, PlaybackService_ResponderDuda_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *playbackServiceClient) MarcarRespuestaVerificada(ctx context.Context, in *MarcarRespuestaVerificadaRequest, opts ...grpc.CallOption) (*RespuestaAck, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RespuestaAck)
+	err := c.cc.Invoke(ctx, PlaybackService_MarcarRespuestaVerificada_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *playbackServiceClient) EliminarDuda(ctx context.Context, in *EliminarDudaRequest, opts ...grpc.CallOption) (*DudaAck, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DudaAck)
+	err := c.cc.Invoke(ctx, PlaybackService_EliminarDuda_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PlaybackServiceServer is the server API for PlaybackService service.
 // All implementations must embed UnimplementedPlaybackServiceServer
 // for forward compatibility
@@ -148,11 +208,16 @@ type PlaybackServiceServer interface {
 	SaveCheckpoint(context.Context, *SaveCheckpointRequest) (*SaveCheckpointResponse, error)
 	GetCheckpoint(context.Context, *GetCheckpointRequest) (*GetCheckpointResponse, error)
 	GetHistorialReciente(context.Context, *GetHistorialRecienteRequest) (*GetHistorialRecienteResponse, error)
-	// --- Fase 2 / Practica 5: Cuaderno de Apuntes Markdown ---
 	GuardarApunte(context.Context, *GuardarApunteRequest) (*ApunteAck, error)
 	ObtenerApunte(context.Context, *ObtenerApunteRequest) (*ObtenerApunteResponse, error)
 	ListarMisApuntes(context.Context, *ListarMisApuntesRequest) (*ListarMisApuntesResponse, error)
 	EliminarApunte(context.Context, *EliminarApunteRequest) (*ApunteAck, error)
+	// Foro de Dudas anclado al minuto exacto.
+	CrearDuda(context.Context, *CrearDudaRequest) (*DudaAck, error)
+	ListarDudasPorClase(context.Context, *ListarDudasPorClaseRequest) (*ListarDudasResponse, error)
+	ResponderDuda(context.Context, *ResponderDudaRequest) (*RespuestaAck, error)
+	MarcarRespuestaVerificada(context.Context, *MarcarRespuestaVerificadaRequest) (*RespuestaAck, error)
+	EliminarDuda(context.Context, *EliminarDudaRequest) (*DudaAck, error)
 	mustEmbedUnimplementedPlaybackServiceServer()
 }
 
@@ -183,6 +248,21 @@ func (UnimplementedPlaybackServiceServer) ListarMisApuntes(context.Context, *Lis
 }
 func (UnimplementedPlaybackServiceServer) EliminarApunte(context.Context, *EliminarApunteRequest) (*ApunteAck, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method EliminarApunte not implemented")
+}
+func (UnimplementedPlaybackServiceServer) CrearDuda(context.Context, *CrearDudaRequest) (*DudaAck, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CrearDuda not implemented")
+}
+func (UnimplementedPlaybackServiceServer) ListarDudasPorClase(context.Context, *ListarDudasPorClaseRequest) (*ListarDudasResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListarDudasPorClase not implemented")
+}
+func (UnimplementedPlaybackServiceServer) ResponderDuda(context.Context, *ResponderDudaRequest) (*RespuestaAck, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ResponderDuda not implemented")
+}
+func (UnimplementedPlaybackServiceServer) MarcarRespuestaVerificada(context.Context, *MarcarRespuestaVerificadaRequest) (*RespuestaAck, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method MarcarRespuestaVerificada not implemented")
+}
+func (UnimplementedPlaybackServiceServer) EliminarDuda(context.Context, *EliminarDudaRequest) (*DudaAck, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method EliminarDuda not implemented")
 }
 func (UnimplementedPlaybackServiceServer) mustEmbedUnimplementedPlaybackServiceServer() {}
 
@@ -341,6 +421,96 @@ func _PlaybackService_EliminarApunte_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PlaybackService_CrearDuda_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CrearDudaRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PlaybackServiceServer).CrearDuda(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PlaybackService_CrearDuda_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PlaybackServiceServer).CrearDuda(ctx, req.(*CrearDudaRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PlaybackService_ListarDudasPorClase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListarDudasPorClaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PlaybackServiceServer).ListarDudasPorClase(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PlaybackService_ListarDudasPorClase_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PlaybackServiceServer).ListarDudasPorClase(ctx, req.(*ListarDudasPorClaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PlaybackService_ResponderDuda_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResponderDudaRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PlaybackServiceServer).ResponderDuda(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PlaybackService_ResponderDuda_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PlaybackServiceServer).ResponderDuda(ctx, req.(*ResponderDudaRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PlaybackService_MarcarRespuestaVerificada_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MarcarRespuestaVerificadaRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PlaybackServiceServer).MarcarRespuestaVerificada(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PlaybackService_MarcarRespuestaVerificada_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PlaybackServiceServer).MarcarRespuestaVerificada(ctx, req.(*MarcarRespuestaVerificadaRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PlaybackService_EliminarDuda_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EliminarDudaRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PlaybackServiceServer).EliminarDuda(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PlaybackService_EliminarDuda_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PlaybackServiceServer).EliminarDuda(ctx, req.(*EliminarDudaRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PlaybackService_ServiceDesc is the grpc.ServiceDesc for PlaybackService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -379,6 +549,26 @@ var PlaybackService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "EliminarApunte",
 			Handler:    _PlaybackService_EliminarApunte_Handler,
+		},
+		{
+			MethodName: "CrearDuda",
+			Handler:    _PlaybackService_CrearDuda_Handler,
+		},
+		{
+			MethodName: "ListarDudasPorClase",
+			Handler:    _PlaybackService_ListarDudasPorClase_Handler,
+		},
+		{
+			MethodName: "ResponderDuda",
+			Handler:    _PlaybackService_ResponderDuda_Handler,
+		},
+		{
+			MethodName: "MarcarRespuestaVerificada",
+			Handler:    _PlaybackService_MarcarRespuestaVerificada_Handler,
+		},
+		{
+			MethodName: "EliminarDuda",
+			Handler:    _PlaybackService_EliminarDuda_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -19,10 +19,19 @@ type Server struct {
 	pb.UnimplementedPlaybackServiceServer
 	playbackService *service.PlaybackService
 	apunteService   *service.ApunteService
+	foroService     *service.ForoService
 }
 
-func NewServer(playbackService *service.PlaybackService, apunteService *service.ApunteService) *Server {
-	return &Server{playbackService: playbackService, apunteService: apunteService}
+func NewServer(
+	playbackService *service.PlaybackService,
+	apunteService *service.ApunteService,
+	foroService *service.ForoService,
+) *Server {
+	return &Server{
+		playbackService: playbackService,
+		apunteService:   apunteService,
+		foroService:     foroService,
+	}
 }
 
 func (s *Server) RegisterEvent(ctx context.Context, req *pb.RegisterEventRequest) (*pb.RegisterEventResponse, error) {
@@ -174,4 +183,101 @@ func (s *Server) EliminarApunte(ctx context.Context, req *pb.EliminarApunteReque
 	}
 
 	return &pb.ApunteAck{Success: true, Message: "Apunte eliminado."}, nil
+}
+
+// --- Foro de Dudas ---
+
+func (s *Server) CrearDuda(ctx context.Context, req *pb.CrearDudaRequest) (*pb.DudaAck, error) {
+	dudaID, err := s.foroService.CrearDuda(
+		ctx,
+		req.GetUsuarioId(),
+		req.GetClaseId(),
+		req.GetSegundoVideo(),
+		req.GetCuerpo(),
+		int(req.GetDuracionSegundos()),
+	)
+	if err != nil {
+		return &pb.DudaAck{Success: false, Message: err.Error()}, nil
+	}
+	return &pb.DudaAck{Success: true, Message: "Duda publicada.", DudaId: dudaID}, nil
+}
+
+func (s *Server) ListarDudasPorClase(ctx context.Context, req *pb.ListarDudasPorClaseRequest) (*pb.ListarDudasResponse, error) {
+	dudas, err := s.foroService.ListarDudasPorClase(ctx, req.GetClaseId())
+	if err != nil {
+		return nil, err
+	}
+
+	pbDudas := make([]*pb.Duda, 0, len(dudas))
+	for _, d := range dudas {
+		pbRespuestas := make([]*pb.Respuesta, 0, len(d.Respuestas))
+		for _, r := range d.Respuestas {
+			pbRespuestas = append(pbRespuestas, respuestaToPB(r))
+		}
+		pbDudas = append(pbDudas, &pb.Duda{
+			DudaId:         d.DudaID,
+			ClaseId:        d.ClaseID,
+			AutorUsuarioId: d.AutorUsuarioID,
+			SegundoVideo:   d.SegundoVideo,
+			Cuerpo:         d.Cuerpo,
+			Resuelta:       d.Resuelta,
+			FechaCreacion:  d.FechaCreacion.Format(formatoISO8601),
+			Respuestas:     pbRespuestas,
+		})
+	}
+
+	return &pb.ListarDudasResponse{Items: pbDudas}, nil
+}
+
+func (s *Server) ResponderDuda(ctx context.Context, req *pb.ResponderDudaRequest) (*pb.RespuestaAck, error) {
+	respuestaID, err := s.foroService.ResponderDuda(ctx, req.GetUsuarioId(), req.GetDudaId(), req.GetCuerpo())
+	if errors.Is(err, repository.ErrDudaNotFound) {
+		return &pb.RespuestaAck{Success: false, Message: "Duda no encontrada."}, nil
+	}
+	if err != nil {
+		return &pb.RespuestaAck{Success: false, Message: err.Error()}, nil
+	}
+	return &pb.RespuestaAck{Success: true, Message: "Respuesta agregada.", RespuestaId: respuestaID}, nil
+}
+
+func (s *Server) MarcarRespuestaVerificada(ctx context.Context, req *pb.MarcarRespuestaVerificadaRequest) (*pb.RespuestaAck, error) {
+	err := s.foroService.MarcarRespuestaVerificada(ctx, req.GetUsuarioId(), req.GetRespuestaId(), req.GetVerificada())
+	if errors.Is(err, repository.ErrRespuestaNotFound) {
+		return &pb.RespuestaAck{Success: false, Message: "Respuesta no encontrada."}, nil
+	}
+	if err != nil {
+		return &pb.RespuestaAck{Success: false, Message: err.Error()}, nil
+	}
+	mensaje := "Respuesta marcada como verificada."
+	if !req.GetVerificada() {
+		mensaje = "Se quito la verificacion de la respuesta."
+	}
+	return &pb.RespuestaAck{Success: true, Message: mensaje, RespuestaId: req.GetRespuestaId()}, nil
+}
+
+func (s *Server) EliminarDuda(ctx context.Context, req *pb.EliminarDudaRequest) (*pb.DudaAck, error) {
+	err := s.foroService.EliminarDuda(ctx, req.GetUsuarioId(), req.GetDudaId())
+	if errors.Is(err, repository.ErrDudaNotFound) {
+		return &pb.DudaAck{Success: false, Message: "Duda no encontrada."}, nil
+	}
+	if err != nil {
+		return &pb.DudaAck{Success: false, Message: err.Error()}, nil
+	}
+	return &pb.DudaAck{Success: true, Message: "Duda eliminada."}, nil
+}
+
+func respuestaToPB(r domain.Respuesta) *pb.Respuesta {
+	var verificadaPor int64
+	if r.VerificadaPorUsuarioID != nil {
+		verificadaPor = *r.VerificadaPorUsuarioID
+	}
+	return &pb.Respuesta{
+		RespuestaId:            r.RespuestaID,
+		DudaId:                 r.DudaID,
+		AutorUsuarioId:         r.AutorUsuarioID,
+		Cuerpo:                 r.Cuerpo,
+		EsRespuestaVerificada:  r.EsRespuestaVerificada,
+		VerificadaPorUsuarioId: verificadaPor,
+		FechaCreacion:          r.FechaCreacion.Format(formatoISO8601),
+	}
 }

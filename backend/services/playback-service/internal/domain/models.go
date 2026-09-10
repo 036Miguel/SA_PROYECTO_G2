@@ -49,3 +49,30 @@ type ApunteResumen struct {
 	Extracto           string
 	FechaActualizacion time.Time
 }
+
+// Duda es una pregunta del Foro anclada a un segundo exacto de una clase.
+type Duda struct {
+	DudaID             int64
+	ClaseID            int64
+	AutorUsuarioID     int64
+	SegundoVideo       int32
+	Cuerpo             string
+	Resuelta           bool
+	FechaCreacion      time.Time
+	FechaActualizacion time.Time
+	Respuestas         []Respuesta
+}
+
+// Respuesta es un mensaje del hilo de una duda. La marca de verificada
+// la aplica un catedratico/auxiliar/administrador (el rol lo valida el
+// Gateway; aqui solo se guarda quien la marco).
+type Respuesta struct {
+	RespuestaID            int64
+	DudaID                 int64
+	AutorUsuarioID         int64
+	Cuerpo                 string
+	EsRespuestaVerificada  bool
+	VerificadaPorUsuarioID *int64
+	FechaCreacion          time.Time
+	FechaActualizacion     time.Time
+}
