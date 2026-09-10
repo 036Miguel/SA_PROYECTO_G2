@@ -51,6 +51,10 @@ services:
       start_period: 60s
     networks:
       - vod-network
+    # Sin esto, si algo mata el proceso (ej. el OOM killer del kernel en
+    # una VM con poca RAM) el contenedor se queda apagado para siempre
+    # — a diferencia de los demas servicios, que ya se recuperan solos.
+    restart: unless-stopped
 
   identity-service:
     build:
@@ -131,6 +135,7 @@ services:
       retries: 10
     networks:
       - vod-network
+    restart: unless-stopped
 
   analytics-service:
     build:
