@@ -20,6 +20,7 @@ type Server struct {
 	playbackService *service.PlaybackService
 	apunteService   *service.ApunteService
 	foroService     *service.ForoService
+	playlistService *service.PlaylistService
 }
 
 func NewServer(
@@ -32,6 +33,11 @@ func NewServer(
 		apunteService:   apunteService,
 		foroService:     foroService,
 	}
+}
+
+func (s *Server) WithPlaylistService(playlistService *service.PlaylistService) *Server {
+	s.playlistService = playlistService
+	return s
 }
 
 func (s *Server) RegisterEvent(ctx context.Context, req *pb.RegisterEventRequest) (*pb.RegisterEventResponse, error) {
@@ -264,6 +270,166 @@ func (s *Server) EliminarDuda(ctx context.Context, req *pb.EliminarDudaRequest) 
 		return &pb.DudaAck{Success: false, Message: err.Error()}, nil
 	}
 	return &pb.DudaAck{Success: true, Message: "Duda eliminada."}, nil
+}
+
+var errPlaylistsNoConfiguradas = errors.New("el servicio de playlists no esta configurado")
+
+func playlistToPB(p *domain.Playlist) *pb.Playlist {
+	items := make([]*pb.PlaylistItem, 0, len(p.Items))
+	for _, it := range p.Items {
+		items = append(items, &pb.PlaylistItem{
+			ClaseId:       it.ClaseID,
+			Orden:         it.Orden,
+			FechaAgregado: it.FechaAgregado.Format(formatoISO8601),
+		})
+	}
+	total := p.TotalClases
+	if len(p.Items) > 0 {
+		total = int32(len(p.Items))
+	}
+	return &pb.Playlist{
+		PlaylistId:         p.PlaylistID,
+		UsuarioId:          p.UsuarioID,
+		Nombre:             p.Nombre,
+		Descripcion:        p.Descripcion,
+		EsPublica:          p.EsPublica,
+		SlugPublico:        p.SlugPublico,
+		TotalClases:        total,
+		ContieneClase:      p.ContieneClase,
+		FechaCreacion:      p.FechaCreacion.Format(formatoISO8601),
+		FechaActualizacion: p.FechaActualizacion.Format(formatoISO8601),
+		Items:              items,
+	}
+}
+
+func playlistAckError(err error) *pb.PlaylistAck {
+	switch {
+	case errors.Is(err, repository.ErrPlaylistNotFound):
+		return &pb.PlaylistAck{Success: false, Message: "Playlist no encontrada.", NoEncontrada: true}
+	case errors.Is(err, repository.ErrClaseYaEnPlaylist):
+		return &pb.PlaylistAck{Success: false, Message: "La clase ya esta en la playlist."}
+	case errors.Is(err, repository.ErrClaseNoEnPlaylist):
+		return &pb.PlaylistAck{Success: false, Message: "La clase no esta en la playlist."}
+	default:
+		return &pb.PlaylistAck{Success: false, Message: err.Error()}
+	}
+}
+
+func (s *Server) CrearPlaylist(ctx context.Context, req *pb.CrearPlaylistRequest) (*pb.PlaylistAck, error) {
+	if s.playlistService == nil {
+		return nil, errPlaylistsNoConfiguradas
+	}
+	p, err := s.playlistService.CrearPlaylist(ctx, req.GetUsuarioId(), req.GetNombre(), req.GetDescripcion(), req.GetEsPublica())
+	if err != nil {
+		return playlistAckError(err), nil
+	}
+	return &pb.PlaylistAck{
+		Success:     true,
+		Message:     "Playlist creada.",
+		PlaylistId:  p.PlaylistID,
+		SlugPublico: p.SlugPublico,
+	}, nil
+}
+
+func (s *Server) ListarMisPlaylists(ctx context.Context, req *pb.ListarMisPlaylistsRequest) (*pb.ListarMisPlaylistsResponse, error) {
+	if s.playlistService == nil {
+		return nil, errPlaylistsNoConfiguradas
+	}
+	playlists, err := s.playlistService.ListarMisPlaylists(ctx, req.GetUsuarioId(), req.GetClaseId())
+	if err != nil {
+		return nil, err
+	}
+	items := make([]*pb.Playlist, 0, len(playlists))
+	for i := range playlists {
+		items = append(items, playlistToPB(&playlists[i]))
+	}
+	return &pb.ListarMisPlaylistsResponse{Items: items}, nil
+}
+
+func (s *Server) ObtenerPlaylist(ctx context.Context, req *pb.ObtenerPlaylistRequest) (*pb.ObtenerPlaylistResponse, error) {
+	if s.playlistService == nil {
+		return nil, errPlaylistsNoConfiguradas
+	}
+	p, err := s.playlistService.ObtenerPlaylist(ctx, req.GetUsuarioId(), req.GetPlaylistId())
+	if errors.Is(err, repository.ErrPlaylistNotFound) {
+		return &pb.ObtenerPlaylistResponse{Found: false}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ObtenerPlaylistResponse{Found: true, Playlist: playlistToPB(p)}, nil
+}
+
+func (s *Server) ActualizarPlaylist(ctx context.Context, req *pb.ActualizarPlaylistRequest) (*pb.PlaylistAck, error) {
+	if s.playlistService == nil {
+		return nil, errPlaylistsNoConfiguradas
+	}
+	p, err := s.playlistService.ActualizarPlaylist(
+		ctx, req.GetUsuarioId(), req.GetPlaylistId(), req.GetNombre(), req.GetDescripcion(), req.GetEsPublica(),
+	)
+	if err != nil {
+		return playlistAckError(err), nil
+	}
+	return &pb.PlaylistAck{
+		Success:     true,
+		Message:     "Playlist actualizada.",
+		PlaylistId:  p.PlaylistID,
+		SlugPublico: p.SlugPublico,
+	}, nil
+}
+
+func (s *Server) EliminarPlaylist(ctx context.Context, req *pb.EliminarPlaylistRequest) (*pb.PlaylistAck, error) {
+	if s.playlistService == nil {
+		return nil, errPlaylistsNoConfiguradas
+	}
+	if err := s.playlistService.EliminarPlaylist(ctx, req.GetUsuarioId(), req.GetPlaylistId()); err != nil {
+		return playlistAckError(err), nil
+	}
+	return &pb.PlaylistAck{Success: true, Message: "Playlist eliminada.", PlaylistId: req.GetPlaylistId()}, nil
+}
+
+func (s *Server) AgregarClaseAPlaylist(ctx context.Context, req *pb.AgregarClaseAPlaylistRequest) (*pb.PlaylistAck, error) {
+	if s.playlistService == nil {
+		return nil, errPlaylistsNoConfiguradas
+	}
+	if err := s.playlistService.AgregarClase(ctx, req.GetUsuarioId(), req.GetPlaylistId(), req.GetClaseId()); err != nil {
+		return playlistAckError(err), nil
+	}
+	return &pb.PlaylistAck{Success: true, Message: "Clase agregada a la playlist.", PlaylistId: req.GetPlaylistId()}, nil
+}
+
+func (s *Server) QuitarClaseDePlaylist(ctx context.Context, req *pb.QuitarClaseDePlaylistRequest) (*pb.PlaylistAck, error) {
+	if s.playlistService == nil {
+		return nil, errPlaylistsNoConfiguradas
+	}
+	if err := s.playlistService.QuitarClase(ctx, req.GetUsuarioId(), req.GetPlaylistId(), req.GetClaseId()); err != nil {
+		return playlistAckError(err), nil
+	}
+	return &pb.PlaylistAck{Success: true, Message: "Clase quitada de la playlist.", PlaylistId: req.GetPlaylistId()}, nil
+}
+
+func (s *Server) ReordenarPlaylist(ctx context.Context, req *pb.ReordenarPlaylistRequest) (*pb.PlaylistAck, error) {
+	if s.playlistService == nil {
+		return nil, errPlaylistsNoConfiguradas
+	}
+	if err := s.playlistService.ReordenarClases(ctx, req.GetUsuarioId(), req.GetPlaylistId(), req.GetClaseIds()); err != nil {
+		return playlistAckError(err), nil
+	}
+	return &pb.PlaylistAck{Success: true, Message: "Orden actualizado.", PlaylistId: req.GetPlaylistId()}, nil
+}
+
+func (s *Server) ObtenerPlaylistPublica(ctx context.Context, req *pb.ObtenerPlaylistPublicaRequest) (*pb.ObtenerPlaylistResponse, error) {
+	if s.playlistService == nil {
+		return nil, errPlaylistsNoConfiguradas
+	}
+	p, err := s.playlistService.ObtenerPlaylistPublica(ctx, req.GetSlug())
+	if errors.Is(err, repository.ErrPlaylistNotFound) {
+		return &pb.ObtenerPlaylistResponse{Found: false}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ObtenerPlaylistResponse{Found: true, Playlist: playlistToPB(p)}, nil
 }
 
 func respuestaToPB(r domain.Respuesta) *pb.Respuesta {

@@ -24,6 +24,15 @@ service PlaybackService {
   rpc ResponderDuda (ResponderDudaRequest) returns (RespuestaAck);
   rpc MarcarRespuestaVerificada (MarcarRespuestaVerificadaRequest) returns (RespuestaAck);
   rpc EliminarDuda (EliminarDudaRequest) returns (DudaAck);
+  rpc CrearPlaylist (CrearPlaylistRequest) returns (PlaylistAck);
+  rpc ListarMisPlaylists (ListarMisPlaylistsRequest) returns (ListarMisPlaylistsResponse);
+  rpc ObtenerPlaylist (ObtenerPlaylistRequest) returns (ObtenerPlaylistResponse);
+  rpc ActualizarPlaylist (ActualizarPlaylistRequest) returns (PlaylistAck);
+  rpc EliminarPlaylist (EliminarPlaylistRequest) returns (PlaylistAck);
+  rpc AgregarClaseAPlaylist (AgregarClaseAPlaylistRequest) returns (PlaylistAck);
+  rpc QuitarClaseDePlaylist (QuitarClaseDePlaylistRequest) returns (PlaylistAck);
+  rpc ReordenarPlaylist (ReordenarPlaylistRequest) returns (PlaylistAck);
+  rpc ObtenerPlaylistPublica (ObtenerPlaylistPublicaRequest) returns (ObtenerPlaylistResponse);
 }
 
 // Evento crudo de reproduccion (log append-only): play, pause, seek, stop.
@@ -211,4 +220,93 @@ message MarcarRespuestaVerificadaRequest {
 message EliminarDudaRequest {
   int64 usuario_id = 1;
   int64 duda_id = 2;
+}
+
+message PlaylistItem {
+  int64 clase_id = 1;
+  int32 orden = 2;
+  string fecha_agregado = 3;
+}
+
+message Playlist {
+  int64 playlist_id = 1;
+  int64 usuario_id = 2;
+  string nombre = 3;
+  string descripcion = 4;
+  bool es_publica = 5;
+  string slug_publico = 6;
+  int32 total_clases = 7;
+  bool contiene_clase = 8;
+  string fecha_creacion = 9;
+  string fecha_actualizacion = 10;
+  repeated PlaylistItem items = 11;
+}
+
+message PlaylistAck {
+  bool success = 1;
+  string message = 2;
+  int64 playlist_id = 3;
+  string slug_publico = 4;
+  bool no_encontrada = 5;
+}
+
+message CrearPlaylistRequest {
+  int64 usuario_id = 1;
+  string nombre = 2;
+  string descripcion = 3;
+  bool es_publica = 4;
+}
+
+message ListarMisPlaylistsRequest {
+  int64 usuario_id = 1;
+  int64 clase_id = 2;
+}
+
+message ListarMisPlaylistsResponse {
+  repeated Playlist items = 1;
+}
+
+message ObtenerPlaylistRequest {
+  int64 usuario_id = 1;
+  int64 playlist_id = 2;
+}
+
+message ObtenerPlaylistResponse {
+  bool found = 1;
+  Playlist playlist = 2;
+}
+
+message ActualizarPlaylistRequest {
+  int64 usuario_id = 1;
+  int64 playlist_id = 2;
+  string nombre = 3;
+  string descripcion = 4;
+  bool es_publica = 5;
+}
+
+message EliminarPlaylistRequest {
+  int64 usuario_id = 1;
+  int64 playlist_id = 2;
+}
+
+message AgregarClaseAPlaylistRequest {
+  int64 usuario_id = 1;
+  int64 playlist_id = 2;
+  int64 clase_id = 3;
+}
+
+message QuitarClaseDePlaylistRequest {
+  int64 usuario_id = 1;
+  int64 playlist_id = 2;
+  int64 clase_id = 3;
+}
+
+message ReordenarPlaylistRequest {
+  int64 usuario_id = 1;
+  int64 playlist_id = 2;
+  repeated int64 clase_ids = 3;
+}
+
+message ObtenerPlaylistPublicaRequest {
+  string slug = 1;
 }
