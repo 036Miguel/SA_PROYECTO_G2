@@ -12,6 +12,7 @@ import {
   School,
   ShieldCheck,
   FileSpreadsheet,
+  ListVideo,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -22,6 +23,7 @@ const NAV_ITEMS_BASE = [
   { to: '/', label: 'Inicio', icon: LayoutGrid },
   { to: '/catalogo', label: 'Catálogo', icon: LibraryBig },
   { to: '/analitica', label: 'Analítica', icon: BarChart3 },
+  { to: '/playlists', label: 'Playlists', icon: ListVideo },
 ];
 
 const ITEM_ASIGNACIONES = { to: '/asignaciones', label: 'Asignaciones', icon: ClipboardList };

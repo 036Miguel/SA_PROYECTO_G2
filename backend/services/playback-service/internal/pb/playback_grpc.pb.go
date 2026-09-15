@@ -32,6 +32,15 @@ const (
 	PlaybackService_ResponderDuda_FullMethodName             = "/playback.PlaybackService/ResponderDuda"
 	PlaybackService_MarcarRespuestaVerificada_FullMethodName = "/playback.PlaybackService/MarcarRespuestaVerificada"
 	PlaybackService_EliminarDuda_FullMethodName              = "/playback.PlaybackService/EliminarDuda"
+	PlaybackService_CrearPlaylist_FullMethodName             = "/playback.PlaybackService/CrearPlaylist"
+	PlaybackService_ListarMisPlaylists_FullMethodName        = "/playback.PlaybackService/ListarMisPlaylists"
+	PlaybackService_ObtenerPlaylist_FullMethodName           = "/playback.PlaybackService/ObtenerPlaylist"
+	PlaybackService_ActualizarPlaylist_FullMethodName        = "/playback.PlaybackService/ActualizarPlaylist"
+	PlaybackService_EliminarPlaylist_FullMethodName          = "/playback.PlaybackService/EliminarPlaylist"
+	PlaybackService_AgregarClaseAPlaylist_FullMethodName     = "/playback.PlaybackService/AgregarClaseAPlaylist"
+	PlaybackService_QuitarClaseDePlaylist_FullMethodName     = "/playback.PlaybackService/QuitarClaseDePlaylist"
+	PlaybackService_ReordenarPlaylist_FullMethodName         = "/playback.PlaybackService/ReordenarPlaylist"
+	PlaybackService_ObtenerPlaylistPublica_FullMethodName    = "/playback.PlaybackService/ObtenerPlaylistPublica"
 )
 
 // PlaybackServiceClient is the client API for PlaybackService service.
@@ -56,6 +65,15 @@ type PlaybackServiceClient interface {
 	ResponderDuda(ctx context.Context, in *ResponderDudaRequest, opts ...grpc.CallOption) (*RespuestaAck, error)
 	MarcarRespuestaVerificada(ctx context.Context, in *MarcarRespuestaVerificadaRequest, opts ...grpc.CallOption) (*RespuestaAck, error)
 	EliminarDuda(ctx context.Context, in *EliminarDudaRequest, opts ...grpc.CallOption) (*DudaAck, error)
+	CrearPlaylist(ctx context.Context, in *CrearPlaylistRequest, opts ...grpc.CallOption) (*PlaylistAck, error)
+	ListarMisPlaylists(ctx context.Context, in *ListarMisPlaylistsRequest, opts ...grpc.CallOption) (*ListarMisPlaylistsResponse, error)
+	ObtenerPlaylist(ctx context.Context, in *ObtenerPlaylistRequest, opts ...grpc.CallOption) (*ObtenerPlaylistResponse, error)
+	ActualizarPlaylist(ctx context.Context, in *ActualizarPlaylistRequest, opts ...grpc.CallOption) (*PlaylistAck, error)
+	EliminarPlaylist(ctx context.Context, in *EliminarPlaylistRequest, opts ...grpc.CallOption) (*PlaylistAck, error)
+	AgregarClaseAPlaylist(ctx context.Context, in *AgregarClaseAPlaylistRequest, opts ...grpc.CallOption) (*PlaylistAck, error)
+	QuitarClaseDePlaylist(ctx context.Context, in *QuitarClaseDePlaylistRequest, opts ...grpc.CallOption) (*PlaylistAck, error)
+	ReordenarPlaylist(ctx context.Context, in *ReordenarPlaylistRequest, opts ...grpc.CallOption) (*PlaylistAck, error)
+	ObtenerPlaylistPublica(ctx context.Context, in *ObtenerPlaylistPublicaRequest, opts ...grpc.CallOption) (*ObtenerPlaylistResponse, error)
 }
 
 type playbackServiceClient struct {
@@ -196,6 +214,96 @@ func (c *playbackServiceClient) EliminarDuda(ctx context.Context, in *EliminarDu
 	return out, nil
 }
 
+func (c *playbackServiceClient) CrearPlaylist(ctx context.Context, in *CrearPlaylistRequest, opts ...grpc.CallOption) (*PlaylistAck, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PlaylistAck)
+	err := c.cc.Invoke(ctx, PlaybackService_CrearPlaylist_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *playbackServiceClient) ListarMisPlaylists(ctx context.Context, in *ListarMisPlaylistsRequest, opts ...grpc.CallOption) (*ListarMisPlaylistsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListarMisPlaylistsResponse)
+	err := c.cc.Invoke(ctx, PlaybackService_ListarMisPlaylists_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *playbackServiceClient) ObtenerPlaylist(ctx context.Context, in *ObtenerPlaylistRequest, opts ...grpc.CallOption) (*ObtenerPlaylistResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ObtenerPlaylistResponse)
+	err := c.cc.Invoke(ctx, PlaybackService_ObtenerPlaylist_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *playbackServiceClient) ActualizarPlaylist(ctx context.Context, in *ActualizarPlaylistRequest, opts ...grpc.CallOption) (*PlaylistAck, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PlaylistAck)
+	err := c.cc.Invoke(ctx, PlaybackService_ActualizarPlaylist_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *playbackServiceClient) EliminarPlaylist(ctx context.Context, in *EliminarPlaylistRequest, opts ...grpc.CallOption) (*PlaylistAck, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PlaylistAck)
+	err := c.cc.Invoke(ctx, PlaybackService_EliminarPlaylist_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *playbackServiceClient) AgregarClaseAPlaylist(ctx context.Context, in *AgregarClaseAPlaylistRequest, opts ...grpc.CallOption) (*PlaylistAck, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PlaylistAck)
+	err := c.cc.Invoke(ctx, PlaybackService_AgregarClaseAPlaylist_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *playbackServiceClient) QuitarClaseDePlaylist(ctx context.Context, in *QuitarClaseDePlaylistRequest, opts ...grpc.CallOption) (*PlaylistAck, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PlaylistAck)
+	err := c.cc.Invoke(ctx, PlaybackService_QuitarClaseDePlaylist_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *playbackServiceClient) ReordenarPlaylist(ctx context.Context, in *ReordenarPlaylistRequest, opts ...grpc.CallOption) (*PlaylistAck, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PlaylistAck)
+	err := c.cc.Invoke(ctx, PlaybackService_ReordenarPlaylist_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *playbackServiceClient) ObtenerPlaylistPublica(ctx context.Context, in *ObtenerPlaylistPublicaRequest, opts ...grpc.CallOption) (*ObtenerPlaylistResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ObtenerPlaylistResponse)
+	err := c.cc.Invoke(ctx, PlaybackService_ObtenerPlaylistPublica_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PlaybackServiceServer is the server API for PlaybackService service.
 // All implementations must embed UnimplementedPlaybackServiceServer
 // for forward compatibility
@@ -218,6 +326,15 @@ type PlaybackServiceServer interface {
 	ResponderDuda(context.Context, *ResponderDudaRequest) (*RespuestaAck, error)
 	MarcarRespuestaVerificada(context.Context, *MarcarRespuestaVerificadaRequest) (*RespuestaAck, error)
 	EliminarDuda(context.Context, *EliminarDudaRequest) (*DudaAck, error)
+	CrearPlaylist(context.Context, *CrearPlaylistRequest) (*PlaylistAck, error)
+	ListarMisPlaylists(context.Context, *ListarMisPlaylistsRequest) (*ListarMisPlaylistsResponse, error)
+	ObtenerPlaylist(context.Context, *ObtenerPlaylistRequest) (*ObtenerPlaylistResponse, error)
+	ActualizarPlaylist(context.Context, *ActualizarPlaylistRequest) (*PlaylistAck, error)
+	EliminarPlaylist(context.Context, *EliminarPlaylistRequest) (*PlaylistAck, error)
+	AgregarClaseAPlaylist(context.Context, *AgregarClaseAPlaylistRequest) (*PlaylistAck, error)
+	QuitarClaseDePlaylist(context.Context, *QuitarClaseDePlaylistRequest) (*PlaylistAck, error)
+	ReordenarPlaylist(context.Context, *ReordenarPlaylistRequest) (*PlaylistAck, error)
+	ObtenerPlaylistPublica(context.Context, *ObtenerPlaylistPublicaRequest) (*ObtenerPlaylistResponse, error)
 	mustEmbedUnimplementedPlaybackServiceServer()
 }
 
@@ -263,6 +380,33 @@ func (UnimplementedPlaybackServiceServer) MarcarRespuestaVerificada(context.Cont
 }
 func (UnimplementedPlaybackServiceServer) EliminarDuda(context.Context, *EliminarDudaRequest) (*DudaAck, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method EliminarDuda not implemented")
+}
+func (UnimplementedPlaybackServiceServer) CrearPlaylist(context.Context, *CrearPlaylistRequest) (*PlaylistAck, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CrearPlaylist not implemented")
+}
+func (UnimplementedPlaybackServiceServer) ListarMisPlaylists(context.Context, *ListarMisPlaylistsRequest) (*ListarMisPlaylistsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListarMisPlaylists not implemented")
+}
+func (UnimplementedPlaybackServiceServer) ObtenerPlaylist(context.Context, *ObtenerPlaylistRequest) (*ObtenerPlaylistResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ObtenerPlaylist not implemented")
+}
+func (UnimplementedPlaybackServiceServer) ActualizarPlaylist(context.Context, *ActualizarPlaylistRequest) (*PlaylistAck, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ActualizarPlaylist not implemented")
+}
+func (UnimplementedPlaybackServiceServer) EliminarPlaylist(context.Context, *EliminarPlaylistRequest) (*PlaylistAck, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method EliminarPlaylist not implemented")
+}
+func (UnimplementedPlaybackServiceServer) AgregarClaseAPlaylist(context.Context, *AgregarClaseAPlaylistRequest) (*PlaylistAck, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AgregarClaseAPlaylist not implemented")
+}
+func (UnimplementedPlaybackServiceServer) QuitarClaseDePlaylist(context.Context, *QuitarClaseDePlaylistRequest) (*PlaylistAck, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method QuitarClaseDePlaylist not implemented")
+}
+func (UnimplementedPlaybackServiceServer) ReordenarPlaylist(context.Context, *ReordenarPlaylistRequest) (*PlaylistAck, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ReordenarPlaylist not implemented")
+}
+func (UnimplementedPlaybackServiceServer) ObtenerPlaylistPublica(context.Context, *ObtenerPlaylistPublicaRequest) (*ObtenerPlaylistResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ObtenerPlaylistPublica not implemented")
 }
 func (UnimplementedPlaybackServiceServer) mustEmbedUnimplementedPlaybackServiceServer() {}
 
@@ -511,6 +655,168 @@ func _PlaybackService_EliminarDuda_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PlaybackService_CrearPlaylist_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CrearPlaylistRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PlaybackServiceServer).CrearPlaylist(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PlaybackService_CrearPlaylist_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PlaybackServiceServer).CrearPlaylist(ctx, req.(*CrearPlaylistRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PlaybackService_ListarMisPlaylists_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListarMisPlaylistsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PlaybackServiceServer).ListarMisPlaylists(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PlaybackService_ListarMisPlaylists_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PlaybackServiceServer).ListarMisPlaylists(ctx, req.(*ListarMisPlaylistsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PlaybackService_ObtenerPlaylist_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ObtenerPlaylistRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PlaybackServiceServer).ObtenerPlaylist(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PlaybackService_ObtenerPlaylist_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PlaybackServiceServer).ObtenerPlaylist(ctx, req.(*ObtenerPlaylistRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PlaybackService_ActualizarPlaylist_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ActualizarPlaylistRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PlaybackServiceServer).ActualizarPlaylist(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PlaybackService_ActualizarPlaylist_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PlaybackServiceServer).ActualizarPlaylist(ctx, req.(*ActualizarPlaylistRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PlaybackService_EliminarPlaylist_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EliminarPlaylistRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PlaybackServiceServer).EliminarPlaylist(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PlaybackService_EliminarPlaylist_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PlaybackServiceServer).EliminarPlaylist(ctx, req.(*EliminarPlaylistRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PlaybackService_AgregarClaseAPlaylist_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AgregarClaseAPlaylistRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PlaybackServiceServer).AgregarClaseAPlaylist(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PlaybackService_AgregarClaseAPlaylist_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PlaybackServiceServer).AgregarClaseAPlaylist(ctx, req.(*AgregarClaseAPlaylistRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PlaybackService_QuitarClaseDePlaylist_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QuitarClaseDePlaylistRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PlaybackServiceServer).QuitarClaseDePlaylist(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PlaybackService_QuitarClaseDePlaylist_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PlaybackServiceServer).QuitarClaseDePlaylist(ctx, req.(*QuitarClaseDePlaylistRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PlaybackService_ReordenarPlaylist_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReordenarPlaylistRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PlaybackServiceServer).ReordenarPlaylist(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PlaybackService_ReordenarPlaylist_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PlaybackServiceServer).ReordenarPlaylist(ctx, req.(*ReordenarPlaylistRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PlaybackService_ObtenerPlaylistPublica_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ObtenerPlaylistPublicaRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PlaybackServiceServer).ObtenerPlaylistPublica(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PlaybackService_ObtenerPlaylistPublica_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PlaybackServiceServer).ObtenerPlaylistPublica(ctx, req.(*ObtenerPlaylistPublicaRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PlaybackService_ServiceDesc is the grpc.ServiceDesc for PlaybackService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -569,6 +875,42 @@ var PlaybackService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "EliminarDuda",
 			Handler:    _PlaybackService_EliminarDuda_Handler,
+		},
+		{
+			MethodName: "CrearPlaylist",
+			Handler:    _PlaybackService_CrearPlaylist_Handler,
+		},
+		{
+			MethodName: "ListarMisPlaylists",
+			Handler:    _PlaybackService_ListarMisPlaylists_Handler,
+		},
+		{
+			MethodName: "ObtenerPlaylist",
+			Handler:    _PlaybackService_ObtenerPlaylist_Handler,
+		},
+		{
+			MethodName: "ActualizarPlaylist",
+			Handler:    _PlaybackService_ActualizarPlaylist_Handler,
+		},
+		{
+			MethodName: "EliminarPlaylist",
+			Handler:    _PlaybackService_EliminarPlaylist_Handler,
+		},
+		{
+			MethodName: "AgregarClaseAPlaylist",
+			Handler:    _PlaybackService_AgregarClaseAPlaylist_Handler,
+		},
+		{
+			MethodName: "QuitarClaseDePlaylist",
+			Handler:    _PlaybackService_QuitarClaseDePlaylist_Handler,
+		},
+		{
+			MethodName: "ReordenarPlaylist",
+			Handler:    _PlaybackService_ReordenarPlaylist_Handler,
+		},
+		{
+			MethodName: "ObtenerPlaylistPublica",
+			Handler:    _PlaybackService_ObtenerPlaylistPublica_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
