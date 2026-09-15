@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 import { RoleProtectedRoute } from './routes/RoleProtectedRoute';
@@ -16,6 +16,14 @@ import { SeccionDetailPage } from './pages/staff/SeccionDetailPage';
 import { AdminUsuariosPage } from './pages/admin/AdminUsuariosPage';
 import { AdminCatalogoPage } from './pages/admin/AdminCatalogoPage';
 import { AdminClasesPage } from './pages/admin/AdminClasesPage';
+import { PlaylistsPage } from './pages/PlaylistsPage';
+import { PlaylistDetailPage } from './pages/PlaylistDetailPage';
+import { PlaylistPublicaPage } from './pages/PlaylistPublicaPage';
+
+function ClaseDetailPorId() {
+  const { claseId } = useParams<{ claseId: string }>();
+  return <ClaseDetailPage key={claseId} />;
+}
 
 export function App() {
   return (
@@ -29,10 +37,14 @@ export function App() {
           <Route path="/" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
           <Route path="/catalogo" element={<ProtectedRoute><CatalogoPage /></ProtectedRoute>} />
           <Route path="/catalogo/curso/:cursoId" element={<ProtectedRoute><CursoDetailPage /></ProtectedRoute>} />
-          <Route path="/clase/:claseId" element={<ProtectedRoute><ClaseDetailPage /></ProtectedRoute>} />
+          <Route path="/clase/:claseId" element={<ProtectedRoute><ClaseDetailPorId /></ProtectedRoute>} />
           <Route path="/asignaciones" element={<ProtectedRoute><AsignacionesPage /></ProtectedRoute>} />
           <Route path="/analitica" element={<ProtectedRoute><AnaliticaPage /></ProtectedRoute>} />
           <Route path="/cuenta" element={<ProtectedRoute><CuentaPage /></ProtectedRoute>} />
+
+          <Route path="/playlists" element={<ProtectedRoute><PlaylistsPage /></ProtectedRoute>} />
+          <Route path="/playlists/:playlistId" element={<ProtectedRoute><PlaylistDetailPage /></ProtectedRoute>} />
+          <Route path="/p/:slug" element={<ProtectedRoute><PlaylistPublicaPage /></ProtectedRoute>} />
 
           {/* Catedratico / Auxiliar */}
           <Route

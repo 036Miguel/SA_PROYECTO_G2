@@ -15,6 +15,7 @@ import { NotesEditor } from '../components/NotesEditor';
 import { ForoDudas } from '../components/ForoDudas';
 import { ForoTimeline } from '../components/ForoTimeline';
 import { useForoDudas } from '../hooks/useForoDudas';
+import { PlaylistClaseCard } from '../components/playlists/PlaylistClaseCard';
 
 const AUTOSAVE_INTERVAL_MS = 15_000;
 
@@ -263,6 +264,8 @@ export function ClaseDetailPage() {
                 </div>
 
                 <div className="space-y-4">
+                    <PlaylistClaseCard claseId={claseId} tituloClase={detalle.resumen.titulo} />
+
                     <ChapterMarkers
                         capitulos={capitulos}
                         duracionSegundos={detalle.resumen.duracionSegundos}
