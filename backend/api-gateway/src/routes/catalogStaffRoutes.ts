@@ -239,11 +239,20 @@ catalogStaffRouter.post(
 
 catalogStaffRouter.delete('/materiales/:adjuntoId', async (req: AuthenticatedRequest, res: Response) => {
     try {
-        const response = await callGrpc<any, { success: boolean; message: string }>(
+        const response = await callGrpc<any, { success: boolean; message: string; rutaAlmacenamiento?: string }>(
             catalogClient.eliminarMaterialAdjunto.bind(catalogClient),
             { usuarioId: req.usuarioId, adjuntoId: req.params.adjuntoId }
         );
-        return res.status(response.success ? 200 : 403).json(response);
+
+        if (response.success && response.rutaAlmacenamiento) {
+            // Borra el objeto en GCS DESPUES de confirmar que la fila ya se
+            // eliminó — si esto fallara, solo queda un objeto huérfano
+            // pagando almacenamiento (se registra en logs), nunca un
+            // registro de BD apuntando a un archivo que ya no existe.
+            await eliminarMaterialDeGcs(response.rutaAlmacenamiento);
+        }
+
+        return res.status(response.success ? 200 : 403).json({ success: response.success, message: response.message });
     } catch (err) {
         console.error('[api-gateway] Error en DELETE /catalog-staff/materiales/:adjuntoId:', err);
         return res.status(502).json({ success: false, message: 'Servicio de catálogo no disponible.' });
