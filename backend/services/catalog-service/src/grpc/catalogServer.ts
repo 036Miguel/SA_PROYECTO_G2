@@ -374,7 +374,11 @@ export function buildCatalogServer(
         Number(call.request.usuarioId),
         Number(call.request.adjuntoId)
       );
-      callback(null, result);
+      callback(null, {
+        success: result.success,
+        message: result.message,
+        rutaAlmacenamiento: result.rutaAlmacenamiento ?? '',
+      });
     },
 
     registrarDescargaMaterialAdjunto: async (

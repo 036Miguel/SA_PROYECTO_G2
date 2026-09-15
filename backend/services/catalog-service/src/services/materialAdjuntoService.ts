@@ -15,6 +15,13 @@ export interface AckResult {
   message: string;
 }
 
+export interface EliminarMaterialResult {
+  success: boolean;
+  message: string;
+  /** Solo presente cuando success=true — el gateway la usa para limpiar el objeto en GCS. */
+  rutaAlmacenamiento?: string;
+}
+
 export interface DescargaResult {
   found: boolean;
   rutaAlmacenamiento?: string;
@@ -90,7 +97,7 @@ export class MaterialAdjuntoService {
     return { success: true, message: 'Material adjunto registrado exitosamente.', adjuntoId, version: nuevaVersion };
   }
 
-  async eliminarMaterial(usuarioId: number, adjuntoId: number): Promise<AckResult> {
+  async eliminarMaterial(usuarioId: number, adjuntoId: number): Promise<EliminarMaterialResult> {
     const claseId = await this.materialRepository.obtenerClaseIdDeAdjunto(adjuntoId);
     if (claseId === null) {
       return { success: false, message: 'Material adjunto no encontrado.' };
@@ -100,8 +107,16 @@ export class MaterialAdjuntoService {
       return { success: false, message: 'No tienes permiso de gestión sobre esta sección.' };
     }
 
+    // Se recupera la ruta ANTES de borrar la fila — es la unica
+    // oportunidad de que el gateway sepa que objeto limpiar en GCS.
+    const info = await this.materialRepository.obtenerParaDescarga(adjuntoId);
+
     await this.materialRepository.eliminar(adjuntoId);
-    return { success: true, message: 'Material adjunto eliminado exitosamente.' };
+    return {
+      success: true,
+      message: 'Material adjunto eliminado exitosamente.',
+      rutaAlmacenamiento: info?.rutaAlmacenamiento,
+    };
   }
 
   /** Cualquier usuario autenticado puede descargar — la autorizacion aqui es solo "existe". */

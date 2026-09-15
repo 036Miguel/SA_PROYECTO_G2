@@ -24,8 +24,15 @@ export const env = {
     sameSite: (process.env.COOKIE_SAMESITE ?? 'strict') as 'strict' | 'lax' | 'none',
   },
   corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
-  // Directorio de disco (volumen Docker) donde se guardan los binarios
-  // del Repositorio de Material Adjunto. catalog-service solo persiste
-  // metadata; el gateway es el unico que toca el sistema de archivos.
-  uploadsDir: process.env.UPLOADS_DIR ?? './uploads',
+  // Google Cloud Storage: destino de los binarios del Repositorio de
+  // Material Adjunto. catalog-service solo persiste metadata (incluida
+  // la URL publica); el gateway es el unico que toca el bucket.
+  // clientEmail/privateKey vienen de la cuenta de servicio (Secret en
+  // K8s, .env en local) en vez de un archivo JSON montado.
+  gcs: {
+    bucketName: process.env.GCS_BUCKET_NAME ?? '',
+    projectId: process.env.GCS_PROJECT_ID ?? '',
+    clientEmail: process.env.GCS_CLIENT_EMAIL ?? '',
+    privateKey: (process.env.GCS_PRIVATE_KEY ?? '').replace(/\\n/g, '\n'),
+  },
 };

@@ -1,7 +1,9 @@
 // multer 2.x no publica tipos propios y @types/multer solo cubre la
 // API de 1.x — declaracion minima ambiental cubriendo unicamente lo
-// que usa uploadMiddleware.ts (diskStorage + fileFilter + limits +
-// single()).
+// que usa uploadMiddleware.ts (memoryStorage + fileFilter + limits +
+// single()). destination/filename/path solo existen con diskStorage;
+// quedan opcionales porque el gateway usa memoryStorage (el binario
+// sube directo a GCS, ver storage/gcsClient.ts).
 declare module 'multer' {
   import { Request, Response } from 'express';
 
@@ -18,9 +20,9 @@ declare module 'multer' {
       encoding: string;
       mimetype: string;
       size: number;
-      destination: string;
-      filename: string;
-      path: string;
+      destination?: string;
+      filename?: string;
+      path?: string;
       buffer: Buffer;
     }
 
@@ -49,6 +51,7 @@ declare module 'multer' {
   function multer(options?: multer.Options): multer.Instance;
   namespace multer {
     function diskStorage(options: DiskStorageOptions): StorageEngine;
+    function memoryStorage(): StorageEngine;
   }
 
   export = multer;
@@ -62,9 +65,9 @@ declare namespace Express {
       encoding: string;
       mimetype: string;
       size: number;
-      destination: string;
-      filename: string;
-      path: string;
+      destination?: string;
+      filename?: string;
+      path?: string;
       buffer: Buffer;
     }
   }
