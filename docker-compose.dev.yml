@@ -88,11 +88,11 @@ services:
       PLAYBACK_SERVICE_URL: playback-service:50052
       ANALYTICS_SERVICE_URL: analytics-service:50053
       CATALOG_SERVICE_URL: catalog-service:50054
-      UPLOADS_DIR: /app/uploads
-    volumes:
-      # Repositorio de Material Adjunto (Fase 2): binarios en disco,
-      # metadata en catalog_db. Persiste entre reinicios del contenedor.
-      - uploads_data:/app/uploads
+    # Repositorio de Material Adjunto (Fase 2): los binarios ya no viven
+    # en un volumen local, se suben a Google Cloud Storage (ver
+    # backend/api-gateway/src/storage/gcsClient.ts). Las credenciales
+    # (GCS_BUCKET_NAME/GCS_PROJECT_ID/GCS_CLIENT_EMAIL/GCS_PRIVATE_KEY)
+    # van en backend/api-gateway/.env, nunca en este archivo.
     depends_on:
       - identity-service
       - playback-service
@@ -218,4 +218,3 @@ networks:
 
 volumes:
   mysql_data:
-  uploads_data:
