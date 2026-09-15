@@ -34,11 +34,14 @@ func main() {
 	historialRepo := repository.NewMySQLHistorialRepository(pool)
 	apunteRepo := repository.NewMySQLApunteRepository(pool)
 	foroRepo := repository.NewMySQLForoRepository(pool)
+	playlistRepo := repository.NewMySQLPlaylistRepository(pool)
 
 	playbackService := service.NewPlaybackService(eventoRepo, checkpointRepo, historialRepo)
 	apunteService := service.NewApunteService(apunteRepo)
 	foroService := service.NewForoService(foroRepo)
-	server := grpcserver.NewServer(playbackService, apunteService, foroService)
+	playlistService := service.NewPlaylistService(playlistRepo)
+	server := grpcserver.NewServer(playbackService, apunteService, foroService).
+		WithPlaylistService(playlistService)
 
 	listener, err := net.Listen("tcp", ":"+cfg.GRPCPort)
 	if err != nil {
