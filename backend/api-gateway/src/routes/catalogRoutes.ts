@@ -2,7 +2,6 @@ import { Router, Response } from 'express';
 import { catalogClient } from '../grpc/catalogClient';
 import { identityClient, callGrpc } from '../grpc/identityClient';
 import { requireAuth, AuthenticatedRequest } from '../middleware/authMiddleware';
-import { resolveSafeUploadPath } from '../middleware/uploadMiddleware';
 
 export const catalogRouter = Router();
 
@@ -195,14 +194,11 @@ try {
     return res.status(404).json({ success: false, message: 'Material adjunto no encontrado.' });
     }
 
-    const rutaAbsoluta = resolveSafeUploadPath(response.rutaAlmacenamiento);
-    if (!rutaAbsoluta) {
-    return res.status(400).json({ success: false, message: 'Ruta de archivo inválida.' });
-    }
-
-    return res.download(rutaAbsoluta, response.nombreOriginal, (err) => {
-    if (err) console.error('[api-gateway] Error sirviendo descarga de material adjunto:', err);
-    });
+    // El binario vive en Google Cloud Storage (bucket publico); el gateway
+    // ya no lo streamea desde disco, solo redirige a la URL publica. El
+    // nombre "bonito" para la descarga lo fija el Content-Disposition que
+    // se guardo como metadata del objeto al subirlo (ver storage/gcsClient.ts).
+    return res.redirect(302, response.rutaAlmacenamiento);
 } catch (err) {
     console.error('[api-gateway] Error en GET /catalog/materiales/:adjuntoId/descargar:', err);
     return res.status(502).json({ success: false, message: 'Servicio de catálogo no disponible.' });

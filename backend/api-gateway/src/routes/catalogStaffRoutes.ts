@@ -1,10 +1,10 @@
-import fs from 'fs';
 import path from 'path';
 import { Router, Response } from 'express';
 import { catalogClient } from '../grpc/catalogClient';
 import { callGrpc } from '../grpc/identityClient';
 import { requireAuth, requireRole, AuthenticatedRequest } from '../middleware/authMiddleware';
 import { uploadMaterial } from '../middleware/uploadMiddleware';
+import { subirMaterialAGcs, eliminarMaterialDeGcs } from '../storage/gcsClient';
 
 export const catalogStaffRouter = Router();
 
@@ -169,10 +169,15 @@ catalogStaffRouter.delete('/capitulos/:capituloId', async (req: AuthenticatedReq
 });
 
 // ---------- Fase 2: Material Adjunto (Repositorio de Recursos) ----------
-// El archivo llega como multipart/form-data (campo "file"). uploadMaterial
-// ya rechazo extensiones no permitidas y aplico el limite de tamano antes
-// de que este handler se ejecute; catalog-service vuelve a validar
+// El archivo llega como multipart/form-data (campo "file"), en memoria
+// (uploadMaterial usa multer.memoryStorage). uploadMaterial ya rechazo
+// extensiones no permitidas y aplico el limite de tamano antes de que
+// este handler se ejecute; catalog-service vuelve a validar
 // extension+MIME+tamano como fuente de verdad de negocio.
+//
+// El binario se sube a Google Cloud Storage ANTES de llamar a
+// catalog-service; solo la URL publica resultante viaja por gRPC y
+// queda persistida como "rutaAlmacenamiento".
 
 catalogStaffRouter.post(
     '/clases/:claseId/materiales',
@@ -180,7 +185,7 @@ catalogStaffRouter.post(
         uploadMaterial.single('file')(req, res, (err: unknown) => {
             if (err) {
                 // Extension no permitida o archivo demasiado grande (rechazado
-                // por uploadMaterial ANTES de terminar de escribir a disco).
+                // por uploadMaterial ANTES de subir nada a GCS).
                 const message = err instanceof Error ? err.message : 'Archivo inválido.';
                 return res.status(400).json({ success: false, message });
             }
@@ -193,8 +198,15 @@ catalogStaffRouter.post(
             return res.status(400).json({ success: false, message: 'Debes adjuntar un archivo (campo "file").' });
         }
 
-        const rutaRelativa = path.join(req.params.claseId, archivo.filename);
         const extension = path.extname(archivo.originalname).toLowerCase();
+        let urlPublica: string;
+
+        try {
+            urlPublica = await subirMaterialAGcs(req.params.claseId, archivo);
+        } catch (err) {
+            console.error('[api-gateway] Error subiendo material a Google Cloud Storage:', err);
+            return res.status(502).json({ success: false, message: 'No se pudo subir el archivo al almacenamiento en la nube.' });
+        }
 
         try {
             const response = await callGrpc<any, { success: boolean; message: string; adjuntoId: string; version: number }>(
@@ -206,19 +218,19 @@ catalogStaffRouter.post(
                     extension,
                     mimeType: archivo.mimetype,
                     tamanoBytes: archivo.size,
-                    rutaAlmacenamiento: rutaRelativa,
+                    rutaAlmacenamiento: urlPublica,
                 }
             );
 
             if (!response.success) {
                 // catalog-service rechazo la validacion de negocio (MIME/tamano) —
-                // no dejar el binario huerfano en disco.
-                fs.unlink(archivo.path, () => {});
+                // no dejar el binario huerfano pagando almacenamiento en el bucket.
+                await eliminarMaterialDeGcs(urlPublica);
                 return res.status(400).json(response);
             }
             return res.status(201).json(response);
         } catch (err) {
-            fs.unlink(archivo.path, () => {});
+            await eliminarMaterialDeGcs(urlPublica);
             console.error('[api-gateway] Error en POST /catalog-staff/clases/:claseId/materiales:', err);
             return res.status(502).json({ success: false, message: 'Servicio de catálogo no disponible.' });
         }
