@@ -164,6 +164,11 @@ services:
       CORS_ORIGIN: https://${DOMAIN_APP:-localhost}
       COOKIE_SECURE: "true"
       COOKIE_SAMESITE: "none"
+    # Repositorio de Material Adjunto (Fase 2): los binarios se suben a
+    # Google Cloud Storage (ver backend/api-gateway/src/storage/gcsClient.ts).
+    # Las credenciales (GCS_BUCKET_NAME/GCS_PROJECT_ID/GCS_CLIENT_EMAIL/
+    # GCS_PRIVATE_KEY) van en backend/api-gateway/.env, nunca en este
+    # archivo.
     depends_on:
       - identity-service
       - playback-service
