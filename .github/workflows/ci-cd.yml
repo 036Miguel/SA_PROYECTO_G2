@@ -168,35 +168,47 @@ jobs:
             ghcr.io/${{ steps.vars.outputs.owner }}/${{ matrix.image }}:${{ github.ref_name }}
             ghcr.io/${{ steps.vars.outputs.owner }}/${{ matrix.image }}:latest
 
-  deploy-dev-vm:
-    name: Deploy · VM de desarrollo (GCP)
+  deploy-gke:
+    name: Deploy · GKE (Kubernetes)
     needs: build-and-push
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      # Necesario para que el GITHUB_TOKEN de ESTE job pueda autenticar
-      # el `docker login` que se ejecuta DENTRO de la VM via SSH (solo
-      # lectura — la VM nunca necesita publicar imagenes, solo bajarlas).
-      packages: read
     steps:
-      - name: Conectar por SSH y desplegar
-        uses: appleboy/ssh-action@v1
+      - name: Normalizar owner a minusculas
+        id: vars
+        run: echo "owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      # Autentica con la Service Account de despliegue (rol minimo:
+      # roles/container.developer sobre el cluster). El JSON de la key
+      # vive UNICAMENTE en este Repository Secret, nunca en el repo.
+      - name: Autenticar con GCP
+        uses: google-github-actions/auth@v2
         with:
-          host: ${{ secrets.DEV_VM_HOST }}
-          username: ${{ secrets.DEV_VM_USER }}
-          key: ${{ secrets.DEV_VM_SSH_KEY }}
-          script: |
-            set -e
-            cd ~/SA_PROYECTO_G2
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
 
-            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Obtener credenciales del cluster
+        uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: yousac-cluster
+          location: us-central1
 
-            # Requisito explicito: el servidor SOLO descarga imagenes ya
-            # publicadas — jamas construye nada localmente.
-            docker compose -f docker-compose.dev.yml pull
+      # No se aplican los manifiestos completos en cada release (eso ya
+      # se hizo una vez a mano, ver k8s/README.md) — solo se actualiza
+      # el TAG de la imagen de cada Deployment, que es lo unico que
+      # cambia entre releases. kubectl set image dispara un rollout
+      # progresivo (RollingUpdate) sin downtime.
+      - name: Actualizar imagenes en los 6 Deployments
+        run: |
+          set -e
+          for svc in frontend api-gateway identity-service catalog-service playback-service analytics-service; do
+            kubectl set image deployment/"$svc" "$svc"=ghcr.io/${{ steps.vars.outputs.owner }}/"$svc":${{ github.ref_name }} -n yousac
+          done
 
-            docker compose -f docker-compose.dev.yml up -d --remove-orphans
-
-            # Limpieza de capas/imagenes huerfanas de despliegues previos.
-            docker image prune -f
+      - name: Esperar a que el rollout termine
+        run: |
+          set -e
+          for svc in frontend api-gateway identity-service catalog-service playback-service analytics-service; do
+            kubectl rollout status deployment/"$svc" -n yousac --timeout=180s
+          done
