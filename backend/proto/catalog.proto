@@ -30,7 +30,7 @@ service CatalogService {
   // --- Fase 2: Material Adjunto (Repositorio de Recursos) ---
   rpc RegistrarMaterialAdjunto (RegistrarMaterialAdjuntoRequest) returns (MaterialAdjuntoAck);
   rpc ListarMaterialesAdjuntos (ListarMaterialesAdjuntosRequest) returns (ListarMaterialesAdjuntosResponse);
-  rpc EliminarMaterialAdjunto (EliminarMaterialAdjuntoRequest) returns (Ack);
+  rpc EliminarMaterialAdjunto (EliminarMaterialAdjuntoRequest) returns (EliminarMaterialAdjuntoResponse);
   rpc RegistrarDescargaMaterialAdjunto (RegistrarDescargaMaterialAdjuntoRequest) returns (RegistrarDescargaMaterialAdjuntoResponse);
 
   // --- Admin: catalogo academico ---
@@ -299,8 +299,10 @@ message EliminarCapituloRequest {
 
 // ---------- Fase 2: Material Adjunto (Repositorio de Recursos) ----------
 // El binario del archivo NO viaja por gRPC: api-gateway lo recibe via
-// multipart, lo guarda en el volumen de disco compartido (./uploads) y
-// solo envia la METADATA a catalog-service para persistir en BD.
+// multipart y lo sube directo a un bucket de Google Cloud Storage (ver
+// backend/api-gateway/src/storage/gcsClient.ts) — a catalog-service solo
+// le llega la METADATA (incluida la URL publica resultante) para
+// persistir en BD, nunca el binario en si.
 
 message MaterialAdjunto {
   int64 adjunto_id = 1;
@@ -344,6 +346,15 @@ message ListarMaterialesAdjuntosResponse {
 message EliminarMaterialAdjuntoRequest {
   int64 usuario_id = 1;
   int64 adjunto_id = 2;
+}
+
+message EliminarMaterialAdjuntoResponse {
+  bool success = 1;
+  string message = 2;
+  // Solo poblado cuando success=true — el gateway lo usa para borrar el
+  // objeto correspondiente en Google Cloud Storage y no dejarlo huerfano
+  // pagando almacenamiento indefinidamente.
+  string ruta_almacenamiento = 3;
 }
 
 message RegistrarDescargaMaterialAdjuntoRequest {
