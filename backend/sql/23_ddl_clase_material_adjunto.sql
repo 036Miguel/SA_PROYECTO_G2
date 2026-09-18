@@ -2,9 +2,13 @@
 -- Fase 2 — Repositorio de Material Adjunto y Recursos de Lab
 -- catalog_db (TypeScript) — MySQL 8.0
 -- Guarda solo METADATA del archivo (nombre, extension, mime,
--- ruta relativa en disco, tamano, version, contador de
--- descargas). El binario vive fuera de MySQL, en el volumen de
--- disco montado por api-gateway (./uploads).
+-- URL publica, tamano, version, contador de descargas). El
+-- binario vive fuera de MySQL, en un bucket de Google Cloud
+-- Storage (ver backend/api-gateway/src/storage/gcsClient.ts) —
+-- ruta_almacenamiento paso de ser una ruta relativa en disco a
+-- ser la URL publica completa del objeto en el bucket; se
+-- mantiene el nombre de columna para no requerir una migracion
+-- (ambas son solo un string opaco para catalog-service).
 --
 -- Los permisos ya quedan cubiertos por el GRANT ALL sobre
 -- catalog_db.* aplicado en 16_grant_catalog_db.sql (MySQL

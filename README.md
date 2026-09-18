@@ -600,7 +600,7 @@ Representa la topología objetivo del **entorno de producción** sobre Google Ku
 
 El ciclo de integración y entrega está automatizado con **GitHub Actions**, en el workflow `.github/workflows/ci-cd.yml`. El diagrama representa el flujo completo, desde el disparador hasta la publicación de las imágenes en el Container Registry.
 
-![PipelineCICD](img/Pipeline_CICD.png)
+![PipelineCICD](img/Pipeline_CICD.jpg)
 
 ### Fase de Integración Continua (CI)
 

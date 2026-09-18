@@ -1,0 +1,100 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: playback-service
+  namespace: yousac
+  labels:
+    app: playback-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: playback-service
+  template:
+    metadata:
+      labels:
+        app: playback-service
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      containers:
+        - name: playback-service
+          image: ghcr.io/036miguel/playback-service:latest
+          ports:
+            - containerPort: 50052
+          env:
+            - name: DB_HOST
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: DB_HOST }
+            - name: DB_PORT
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: DB_PORT }
+            - name: DB_NAME
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: PLAYBACK_DB_NAME }
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef: { name: cloudsql-credentials, key: DB_USER }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: cloudsql-credentials, key: DB_PASSWORD }
+          resources:
+            # Binario de Go: el mas liviano de los 6 componentes.
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          livenessProbe:
+            tcpSocket:
+              port: 50052
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            failureThreshold: 3
+          readinessProbe:
+            tcpSocket:
+              port: 50052
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+
+        - name: cloud-sql-proxy
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.14.0
+          args:
+            - "--address=127.0.0.1"
+            - "--port=3306"
+            - "--credentials-file=/secrets/cloudsql/credentials.json"
+            - "$(CLOUD_SQL_INSTANCE_CONNECTION_NAME)"
+          env:
+            - name: CLOUD_SQL_INSTANCE_CONNECTION_NAME
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: CLOUD_SQL_INSTANCE_CONNECTION_NAME }
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
+          volumeMounts:
+            - name: cloudsql-proxy-key
+              mountPath: /secrets/cloudsql
+              readOnly: true
+      volumes:
+        - name: cloudsql-proxy-key
+          secret:
+            secretName: cloudsql-proxy-key
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: playback-service
+  namespace: yousac
+spec:
+  type: ClusterIP
+  selector:
+    app: playback-service
+  ports:
+    - port: 50052
+      targetPort: 50052

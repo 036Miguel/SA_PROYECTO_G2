@@ -63,6 +63,26 @@ type Duda struct {
 	Respuestas         []Respuesta
 }
 
+type Playlist struct {
+	PlaylistID         int64
+	UsuarioID          int64
+	Nombre             string
+	Descripcion        string
+	EsPublica          bool
+	SlugPublico        string
+	TotalClases        int32
+	ContieneClase      bool
+	FechaCreacion      time.Time
+	FechaActualizacion time.Time
+	Items              []PlaylistItem
+}
+
+type PlaylistItem struct {
+	ClaseID       int64
+	Orden         int32
+	FechaAgregado time.Time
+}
+
 // Respuesta es un mensaje del hilo de una duda. La marca de verificada
 // la aplica un catedratico/auxiliar/administrador (el rol lo valida el
 // Gateway; aqui solo se guarda quien la marco).
