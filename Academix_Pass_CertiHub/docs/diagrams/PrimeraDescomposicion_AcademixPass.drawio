@@ -1,0 +1,85 @@
+<mxfile host="app.diagrams.net" agent="claude-code" version="24.7.0" type="device">
+  <diagram name="Primera Descomposicion - Academix Pass" id="descom-academix-pass">
+    <mxGraphModel dx="1300" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="950" pageHeight="720" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Frontera del sistema -->
+        <mxCell id="boundary" value="Academix Pass &amp; CertiHub" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=14;fontStyle=1;align=center;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="290" y="40" width="280" height="640" as="geometry" />
+        </mxCell>
+
+        <!-- Casos de uso (uno por cada CDU expandido, 1 a 1) -->
+        <mxCell id="uc1" value="CDU-AP-1: Explorar Catálogo&#10;y Reservar Cupo" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="320" y="90" width="220" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="uc2" value="CDU-AP-2: Verificar&#10;Credencial o Diploma" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="320" y="310" width="220" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="uc3" value="CDU-AP-3: Emitir&#10;Certificado" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="320" y="530" width="220" height="100" as="geometry" />
+        </mxCell>
+
+        <!-- Actores izquierda (externos, mismos que Contexto y Alto Nivel) -->
+        <mxCell id="aEstudianteTop" value="Estudiante" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="60" width="40" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="aDocente" value="Catedrático / Auxiliar" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="320" width="40" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="aEstudianteBottom" value="Estudiante" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="570" width="40" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- Actores derecha (externos, mismos que Contexto y Alto Nivel) -->
+        <mxCell id="aBroker" value="Message Broker&#10;(RabbitMQ)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="820" y="60" width="40" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="aPublico" value="Público&#10;(Verificador Externo)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="820" y="320" width="40" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="aAdmin" value="Administrador de&#10;Talleres y Certificados" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="820" y="570" width="40" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- Lineas: CDU-AP-1 -->
+        <mxCell id="l1" style="html=1;endArrow=none;startArrow=none;strokeWidth=1;" edge="1" parent="1" source="aEstudianteTop" target="uc1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l2" style="html=1;endArrow=none;startArrow=none;strokeWidth=1;" edge="1" parent="1" source="aDocente" target="uc1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l3" style="html=1;endArrow=none;startArrow=none;strokeWidth=1;" edge="1" parent="1" source="aBroker" target="uc1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Lineas: CDU-AP-2 -->
+        <mxCell id="l4" style="html=1;endArrow=none;startArrow=none;strokeWidth=1;" edge="1" parent="1" source="aPublico" target="uc2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l4b" style="html=1;endArrow=none;startArrow=none;strokeWidth=1;" edge="1" parent="1" source="aAdmin" target="uc2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Lineas: CDU-AP-3 -->
+        <mxCell id="l5" style="html=1;endArrow=none;startArrow=none;strokeWidth=1;" edge="1" parent="1" source="aDocente" target="uc3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l6" style="html=1;endArrow=none;startArrow=none;strokeWidth=1;" edge="1" parent="1" source="aAdmin" target="uc3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l7" style="html=1;endArrow=none;startArrow=none;strokeWidth=1;" edge="1" parent="1" source="aEstudianteBottom" target="uc3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
