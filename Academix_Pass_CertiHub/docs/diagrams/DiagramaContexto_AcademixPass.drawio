@@ -1,0 +1,104 @@
+<mxfile host="app.diagrams.net" agent="claude-code" version="24.7.0" type="device">
+  <diagram name="Diagrama de Contexto - Academix Pass" id="ctx-academix-pass">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Titulo -->
+        <mxCell id="title" value="Diagrama de Contexto — Academix Pass &amp; CertiHub" style="text;html=1;fontSize=18;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="330" y="10" width="540" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- Sistema central (elipse) -->
+        <mxCell id="sistema" value="Academix Pass &amp; CertiHub&#10;Arquitectura SOA (Talleres, Reservas/Ticketing, Certificados)" style="ellipse;whiteSpace=wrap;html=1;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="470" y="330" width="260" height="180" as="geometry" />
+        </mxCell>
+
+        <!-- Entidad: Fuente de Eventos / Talleres (arriba, como "Fuentes de Datos Externas") -->
+        <mxCell id="fuenteEventos" value="Catedrático / Auxiliar&#10;(Proveedor de Talleres y Conferencias)" style="rounded=0;whiteSpace=wrap;html=1;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="470" y="70" width="260" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- Entidad: Estudiante -->
+        <mxCell id="actorEstudiante" value="Estudiante&#10;(Usuario Principal)" style="rounded=0;whiteSpace=wrap;html=1;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="220" width="220" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- Entidad: Publico -->
+        <mxCell id="actorPublico" value="Público&#10;(Verificador Externo, sin sesión)" style="rounded=0;whiteSpace=wrap;html=1;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="500" width="220" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- Entidad: Message Broker -->
+        <mxCell id="broker" value="Message Broker&#10;(RabbitMQ)" style="rounded=0;whiteSpace=wrap;html=1;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="900" y="220" width="220" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- Entidad: Administrador -->
+        <mxCell id="admin" value="Administrador de&#10;Talleres y Certificados" style="rounded=0;whiteSpace=wrap;html=1;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="900" y="500" width="220" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- Entidad: YOUSAC (integracion futura) -->
+        <mxCell id="yousac" value="YOUSAC&#10;(Integración futura — Proyecto Fase 3)" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="470" y="650" width="260" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Flujos: Catedratico/Auxiliar <-> Sistema ===== -->
+        <mxCell id="e1a" value="Publicación de talleres, conferencias y laboratorios" style="html=1;fontSize=11;curved=1;endArrow=block;startArrow=none;exitX=0.35;exitY=1;entryX=0.35;entryY=0;" edge="1" parent="1" source="fuenteEventos" target="sistema">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1b" value="Cierre de evento y lista de aprobados" style="html=1;fontSize=11;curved=1;endArrow=block;startArrow=none;exitX=0.65;exitY=0;entryX=0.65;entryY=1;" edge="1" parent="1" source="sistema" target="fuenteEventos">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Flujos: Estudiante <-> Sistema ===== -->
+        <mxCell id="e2a" value="Solicitud de reserva de cupo" style="html=1;fontSize=11;curved=1;endArrow=block;startArrow=none;" edge="1" parent="1" source="actorEstudiante" target="sistema">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2b" value="Catálogo, posición en cola, ticket de reserva y certificados" style="html=1;fontSize=11;curved=1;endArrow=block;startArrow=none;" edge="1" parent="1" source="sistema" target="actorEstudiante">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Flujos: Publico <-> Sistema ===== -->
+        <mxCell id="e3a" value="Hash o identificador del diploma" style="html=1;fontSize=11;curved=1;endArrow=block;startArrow=none;" edge="1" parent="1" source="actorPublico" target="sistema">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3b" value="Estado del certificado (vigente / revocado / expirado)" style="html=1;fontSize=11;curved=1;endArrow=block;startArrow=none;" edge="1" parent="1" source="sistema" target="actorPublico">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Flujos: Broker <-> Sistema ===== -->
+        <mxCell id="e4a" value="Mensaje de solicitud de reserva (encolado asíncrono)" style="html=1;fontSize=11;curved=1;endArrow=block;startArrow=none;exitX=0.35;exitY=1;entryX=0.65;entryY=0;" edge="1" parent="1" source="sistema" target="broker">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4b" value="Confirmación de procesamiento / resultado del consumidor" style="html=1;fontSize=11;curved=1;endArrow=block;startArrow=none;exitX=0.65;exitY=0;entryX=0.35;entryY=1;" edge="1" parent="1" source="broker" target="sistema">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Flujos: Administrador <-> Sistema ===== -->
+        <mxCell id="e5a" value="Gestión de catálogo, cupos y revocación de certificados" style="html=1;fontSize=11;curved=1;endArrow=block;startArrow=none;" edge="1" parent="1" source="admin" target="sistema">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5b" value="Reportes de reservas, ocupación y certificados emitidos" style="html=1;fontSize=11;curved=1;endArrow=block;startArrow=none;" edge="1" parent="1" source="sistema" target="admin">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Flujos: YOUSAC (futuro) <-> Sistema ===== -->
+        <mxCell id="e6a" value="Solicitud de reserva iniciada desde una clase de YOUSAC" style="html=1;fontSize=11;curved=1;dashed=1;endArrow=block;startArrow=none;exitX=0.35;exitY=0;entryX=0.35;entryY=1;" edge="1" parent="1" source="yousac" target="sistema">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6b" value="Billetera de certificados para el perfil del estudiante" style="html=1;fontSize=11;curved=1;dashed=1;endArrow=block;startArrow=none;exitX=0.65;exitY=1;entryX=0.65;entryY=0;" edge="1" parent="1" source="sistema" target="yousac">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Nota -->
+        <mxCell id="nota" value="Nota: en esta práctica (7) el sistema opera con datos simulados (mocks); el broker y la integración con YOUSAC aún no están construidos." style="text;html=1;fontSize=11;fontStyle=2;align=center;verticalAlign=middle;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="330" y="770" width="540" height="50" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
