@@ -1,0 +1,124 @@
+<mxfile host="65bd71144e">
+    <diagram name="Vista de Despliegue (Física)" id="v-despliegue">
+        <mxGraphModel dx="1787" dy="1327" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1660" pageHeight="1380" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="t" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=30;fontStyle=1;fontColor=#1F2430;" value="Vista de Despliegue (Física) — Academix Pass &amp; CertiHub" vertex="1">
+                    <mxGeometry height="40" width="1400" x="300" y="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="sub" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=top;fontSize=12;fontColor=#3B4252;" value="Topología objetivo: frontend serverless en Vercel, servicios en contenedores sobre una VM o clúster, y RabbitMQ como nodo propio con almacenamiento persistente." vertex="1">
+                    <mxGeometry height="24" width="1400" x="300" y="62" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd1" parent="1" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;fillColor=#FFFFFF;strokeColor=#1F2430;verticalAlign=top;align=center;fontSize=13;fontStyle=1;size=14;" value="&amp;lt;&amp;lt;device&amp;gt;&amp;gt;&#xa;Equipo del usuario" vertex="1">
+                    <mxGeometry height="260" width="300" x="60" y="160" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd1a" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;" value="Navegador del estudiante" vertex="1">
+                    <mxGeometry height="44" width="250" x="90" y="240" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd1b" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;" value="Navegador del catedrático" vertex="1">
+                    <mxGeometry height="44" width="250" x="90" y="296" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd1c" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;" value="Navegador de un tercero (verificación)" vertex="1">
+                    <mxGeometry height="50" width="250" x="90" y="352" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd2" parent="1" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;fillColor=#FFFFFF;strokeColor=#1F2430;verticalAlign=top;align=center;fontSize=13;fontStyle=1;size=14;" value="&amp;lt;&amp;lt;cloud&amp;gt;&amp;gt;&#xa;Vercel (plataforma serverless)" vertex="1">
+                    <mxGeometry height="280" width="300" x="60" y="500" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd2a" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;" value="Bundle estático de React (Vite)" vertex="1">
+                    <mxGeometry height="44" width="250" x="90" y="580" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd2b" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;" value="CDN global + HTTPS automático" vertex="1">
+                    <mxGeometry height="44" width="250" x="90" y="636" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd2c" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;" value="Funciones serverless (mocks de la práctica)" vertex="1">
+                    <mxGeometry height="56" width="250" x="90" y="692" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd3" parent="1" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;fillColor=#FFFFFF;strokeColor=#1F2430;verticalAlign=top;align=center;fontSize=13;fontStyle=1;size=14;" value="&amp;lt;&amp;lt;node&amp;gt;&amp;gt;&#xa;Servidor de aplicaciones (VM con Docker)" vertex="1">
+                    <mxGeometry height="560" width="640" x="500" y="160" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd3a" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;" value="&amp;lt;&amp;lt;container&amp;gt;&amp;gt; api-gateway (punto de entrada HTTPS)" vertex="1">
+                    <mxGeometry height="50" width="560" x="540" y="250" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd3b" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;" value="&amp;lt;&amp;lt;container&amp;gt;&amp;gt; talleres-service · réplicas: 2" vertex="1">
+                    <mxGeometry height="44" width="560" x="540" y="316" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd3c" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;" value="&amp;lt;&amp;lt;container&amp;gt;&amp;gt; reservas-service (productor) · réplicas: 3" vertex="1">
+                    <mxGeometry height="44" width="560" x="540" y="372" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd3d" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;" value="&amp;lt;&amp;lt;container&amp;gt;&amp;gt; worker-reservas (consumidor) · réplicas: 4" vertex="1">
+                    <mxGeometry height="44" width="560" x="540" y="428" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd3e" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;" value="&amp;lt;&amp;lt;container&amp;gt;&amp;gt; certificados-service · réplicas: 2" vertex="1">
+                    <mxGeometry height="44" width="560" x="540" y="484" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd3f" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;" value="&amp;lt;&amp;lt;container&amp;gt;&amp;gt; worker-certificados · réplicas: 2" vertex="1">
+                    <mxGeometry height="44" width="560" x="540" y="540" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd4" parent="1" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;fillColor=#FFFFFF;strokeColor=#1F2430;verticalAlign=top;align=center;fontSize=13;fontStyle=1;size=14;" value="&amp;lt;&amp;lt;node&amp;gt;&amp;gt;&#xa;RabbitMQ" vertex="1">
+                    <mxGeometry height="400" width="340" x="1240" y="160" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd4a" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=11;" value="Exchange reservas.direct" vertex="1">
+                    <mxGeometry height="44" width="280" x="1270" y="240" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd4b" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=11;" value="Cola durable reservas.solicitudes" vertex="1">
+                    <mxGeometry height="50" width="280" x="1270" y="296" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd4c" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=11;" value="Cola reservas.resultados" vertex="1">
+                    <mxGeometry height="44" width="280" x="1270" y="358" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd4d" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=11;" value="Cola eventos.cerrados" vertex="1">
+                    <mxGeometry height="44" width="280" x="1270" y="414" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd4e" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=11;" value="Dead Letter Queues" vertex="1">
+                    <mxGeometry height="44" width="280" x="1270" y="470" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd5" parent="1" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;fillColor=#FFFFFF;strokeColor=#1F2430;verticalAlign=top;align=center;fontSize=13;fontStyle=1;size=14;" value="&amp;lt;&amp;lt;node&amp;gt;&amp;gt;&#xa;Servidor de datos" vertex="1">
+                    <mxGeometry height="300" width="640" x="500" y="820" as="geometry"/>
+                </mxCell>
+                <mxCell id="bd1" parent="1" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;html=1;whiteSpace=wrap;size=12;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;" value="talleres_db" vertex="1">
+                    <mxGeometry height="110" width="170" x="540" y="900" as="geometry"/>
+                </mxCell>
+                <mxCell id="bd2" parent="1" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;html=1;whiteSpace=wrap;size=12;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;" value="reservas_db" vertex="1">
+                    <mxGeometry height="110" width="170" x="735" y="900" as="geometry"/>
+                </mxCell>
+                <mxCell id="bd3" parent="1" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;html=1;whiteSpace=wrap;size=12;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;" value="certificados_db" vertex="1">
+                    <mxGeometry height="110" width="170" x="930" y="900" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd6" parent="1" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;fillColor=#FFFFFF;strokeColor=#1F2430;verticalAlign=top;align=center;fontSize=13;fontStyle=1;size=14;" value="&amp;lt;&amp;lt;node&amp;gt;&amp;gt;&#xa;Custodia de llaves" vertex="1">
+                    <mxGeometry height="220" width="340" x="1240" y="600" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd6a" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;" value="Llave privada de firma (solo emisión)" vertex="1">
+                    <mxGeometry height="50" width="280" x="1270" y="670" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd6b" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;" value="Llave pública (verificación)" vertex="1">
+                    <mxGeometry height="44" width="280" x="1270" y="732" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd7" parent="1" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;fillColor=#FFFFFF;strokeColor=#1F2430;dashed=1;verticalAlign=top;align=center;fontSize=13;fontStyle=1;size=14;" value="&amp;lt;&amp;lt;external&amp;gt;&amp;gt;&#xa;YOUSAC (integración Fase 3)" vertex="1">
+                    <mxGeometry height="180" width="340" x="1240" y="860" as="geometry"/>
+                </mxCell>
+                <mxCell id="nd7a" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;" value="Catálogo de cursos y clases grabadas" vertex="1">
+                    <mxGeometry height="50" width="280" x="1270" y="940" as="geometry"/>
+                </mxCell>
+                <mxCell id="l1" edge="1" parent="1" source="nd1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeColor=#1F2430;fontSize=11;fontColor=#3B4252;" target="nd2" value="HTTPS">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="l2" edge="1" parent="1" source="nd2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeColor=#1F2430;fontSize=11;fontColor=#3B4252;exitX=1;exitY=0.25;exitDx=0;exitDy=0;entryX=0;entryY=0.2;entryDx=0;entryDy=0;" target="nd3" value="HTTPS: REST (JSON) y SSE">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="l3" edge="1" parent="1" source="nd3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeColor=#B85450;strokeWidth=2;fontSize=11;fontColor=#B85450;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="nd4" value="AMQP 5672">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="l4" edge="1" parent="1" source="nd3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeColor=#1F2430;fontSize=11;fontColor=#3B4252;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="nd5" value="TCP 3306 (acceso a bases de datos)">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="l5" edge="1" parent="1" source="nd3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeColor=#1F2430;fontSize=11;fontColor=#3B4252;exitX=1;exitY=0.8;exitDx=0;exitDy=0;entryX=0;entryY=0.4;entryDx=0;entryDy=0;" target="nd6" value="firma solicitada por el worker">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="l6" edge="1" parent="1" source="nd3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;dashed=1;strokeColor=#1F2430;fontSize=11;fontColor=#3B4252;exitX=1;exitY=0.95;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="nd7" value="REST (Fase 3)">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

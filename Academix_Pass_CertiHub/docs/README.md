@@ -130,8 +130,104 @@ Actores externos: **Estudiante**, **Catedrático/Auxiliar** (proveedor de taller
 | | 4. El sistema notifica al estudiante que su certificado está disponible para verificación. |
 | **Cursos Alternativos** | |
 | **Excepción 1a (Datos de aprobación incompletos)** | Si falta información obligatoria del estudiante o del evento, el sistema no emite el certificado y el **Administrador** registra el error para revisión manual. |
+
 ## Vista de Arquitectura (Modelo 4+1 vistas de Krutchten)
+
+La arquitectura se documenta con un lienzo 4+1 **por caso de uso**, la misma convención que el documento técnico de YOUSAC. Cada lienzo reúne las cinco vistas alrededor del escenario que las justifica:
+
+| Vista | Diagrama que la representa | Pregunta que responde |
+| :--- | :--- | :--- |
+| **Vista lógica** | Diagrama de secuencia | Qué piezas participan y en qué orden se hablan |
+| **Vista de procesos** | Diagrama de actividades con carriles | Qué ocurre en tiempo de ejecución y dónde está la frontera asíncrona del broker |
+| **Vista de desarrollo** | Diagrama de componentes por servicio | Cómo se organiza el código y qué depende de qué |
+| **Vista física (despliegue)** | Diagrama de nodos | Dónde se ejecuta cada componente y por qué canal viaja cada mensaje |
+| **Vista +1 (escenarios)** | Diagrama de casos de uso | Cuál es el escenario que amarra las otras cuatro vistas |
+
+El broker aparece siempre como **carril y nodo propio**, nunca como una llamada más: es la decisión arquitectónica que sostiene los RNF-AP-01, RNF-AP-02, RNF-AP-06 y RNF-AP-07.
+
+Cada vista se documenta dos veces, y a propósito: **por separado** a nivel de todo el sistema, y **reunida por escenario** en los lienzos 4+1 del final de esta sección.
+
+### Vista de Escenarios
+
+![Vista de Escenarios](../img/VistaEscenarios_AcademixPass.png)
+
+Los tres escenarios del sistema agrupados por el servicio que los ejecuta. El **Message Broker aparece como actor**, no como una pieza interna: es quien dispara `CDU-AP-1.3`, `CDU-AP-1.4` y `CDU-AP-3.1`, porque ninguno de esos casos de uso ocurre dentro de la petición del usuario. YOUSAC aparece punteado como integración de Fase 3.
+
+### Vista Lógica
+
+![Vista Lógica](../img/VistaLogica_AcademixPass.png)
+
+El modelo de dominio, separado por servicio. Dos detalles sostienen la arquitectura SOA:
+
+- **Ninguna clase de un servicio referencia a una clase de otro.** Lo único compartido son los cuatro **contratos de mensaje** de la franja inferior, que son el acoplamiento real del sistema: cambiar un campo obliga a versionar la cola, no a recompilar el otro servicio.
+- **`ReservaService` y `ReservaWorker` son clases distintas**, el productor y el consumidor. Están separadas porque se despliegan y escalan por separado, aunque compartan el mismo modelo.
+
+### Vista de Procesos — diagrama de actividades
+
+![Vista de Procesos — Actividades](../img/VistaProcesos_Actividades_AcademixPass.png)
+
+Recorre la reserva de cupo completa, con un carril por participante. La frontera entre el carril del productor y el de RabbitMQ es el punto donde el usuario deja de esperar. Incluye los tres caminos que no son el feliz: prerrequisito no cumplido, broker sin responder y cupo agotado durante el encolado. El **reintento hacia la Dead Letter Queue** también está dibujado, porque un mensaje sin confirmar vuelve a entregarse.
+
+### Vista de Procesos — diagrama de secuencia
+
+![Vista de Procesos — Secuencia](../img/VistaProcesos_Secuencia_AcademixPass.png)
+
+El mismo flujo, pero al nivel del protocolo: `basicPublish` con mensaje persistente, *publisher confirm*, `basicConsume` con `prefetch = 1`, el marco `alt` con las dos salidas del descuento de cupo y el `basicAck` **posterior** a la escritura en la base. Ese orden es lo que garantiza que un worker caído a mitad del proceso no pierda ni duplique la reserva.
+
+### Vista de Desarrollo
+
+![Vista de Desarrollo](../img/VistaDesarrollo_AcademixPass.png)
+
+Cómo se organiza el código: un módulo desplegable por servicio, todos con las mismas capas internas, más la librería de contratos y la infraestructura de mensajería. La regla de dependencia es explícita: los servicios dependen de los contratos y del broker, **nunca unos de otros**.
+
+### Vista de Despliegue (Física)
+
+![Vista de Despliegue](../img/VistaDespliegue_AcademixPass.png)
+
+La topología objetivo, con el conteo de réplicas por contenedor y el protocolo de cada enlace. Incluye una tabla de cierre que enlaza cada RNF cuantitativo con el elemento de infraestructura que lo hace cumplible.
+
+### Lienzos 4+1 por escenario
+
+Además de las vistas individuales, cada caso de uso tiene su lienzo con las cinco vistas juntas, que es la forma en que se documenta la arquitectura en el resto del proyecto.
+
+#### Lienzo 4+1 — CDU-AP-1: Explorar catálogo y reservar cupo
+
+![Modelo 4+1 — CDU-AP-1](../img/Modelo4+1VistasCDU-AP1.png)
+
+Es el escenario crítico del sistema. La vista lógica muestra que el estudiante recibe un **202 Accepted** con su posición en la cola antes de que el cupo se evalúe, y que el resultado vuelve después por un canal de eventos. La vista de procesos separa en carriles distintos al productor (Servicio de Reservas), la cola y el consumidor: el descuento de cupo ocurre **solo dentro del worker**, que es lo que impide un cupo negativo bajo ráfaga. En la vista física, el worker es el único componente que se replica agresivamente durante la apertura de inscripciones.
+
+#### Lienzo 4+1 — CDU-AP-2: Verificar credencial o diploma
+
+![Modelo 4+1 — CDU-AP-2](../img/Modelo4+1VistasCDU-AP2.png)
+
+Este flujo es **deliberadamente síncrono**: no toca el broker. Esa decisión es lo que permite comprometer una disponibilidad de 99.5% para el portal público (RNF-AP-03), porque una cola saturada de reservas no puede afectar a una consulta de verificación. La vista de desarrollo deja explícito que el servicio de certificados solo usa la **llave pública**; la privada vive en el nodo de custodia y únicamente la usa la emisión.
+
+#### Lienzo 4+1 — CDU-AP-3: Emitir certificado
+
+![Modelo 4+1 — CDU-AP-3](../img/Modelo4+1VistasCDU-AP3.png)
+
+La emisión también viaja por el broker, pero por una razón distinta a la de las reservas: no es un problema de concurrencia sino de **tolerancia a fallos por lote**. Si la firma de un estudiante falla, su mensaje termina en la Dead Letter Queue para revisión del Administrador y el resto de los diplomas del evento se emite igual. El Servicio de Talleres publica el cierre del evento sin saber que existe un servicio de certificados escuchándolo.
+
 ## Diagrama Entidad-Relación (DER)
+
+![DER — Academix Pass & CertiHub](../img/DER_AcademixPass.png)
+
+La persistencia sigue la regla **una base por servicio**: los tres servicios de negocio no comparten esquema, y ninguno consulta las tablas de otro. Las columnas con sufijo `_ref` son identificadores que pertenecen a otro servicio y se resuelven por mensaje o por API, nunca con un `JOIN` entre esquemas. Sin esa separación, el requisito de escalar y desplegar cada servicio por separado (RF-AP-11) sería imposible de cumplir.
+
+| Esquema | Tablas | Qué modela |
+| :--- | :--- | :--- |
+| **talleres_db** | `categoria`, `ponente`, `evento`, `prerrequisito`, `etiqueta`, `evento_etiqueta` | El catálogo publicado: qué eventos existen, quién los imparte, qué se exige para entrar y cuántos cupos quedan |
+| **reservas_db** | `solicitud_reserva`, `mensaje_cola`, `ticket`, `asistencia` | El ciclo completo de una reserva: la solicitud, su rastro dentro de la cola, el ticket emitido y la asistencia que después habilita el diploma |
+| **certificados_db** | `certificado`, `firma_digital`, `revocacion`, `verificacion_log` | El diploma, su firma criptográfica, su historial de revocación y la auditoría de cada consulta pública |
+
+Tres decisiones de modelado merecen explicación:
+
+1. **`solicitud_reserva` y `ticket` son tablas distintas.** Una solicitud existe desde que entra a la cola, mucho antes de saber si habrá cupo; el ticket solo nace cuando el worker confirma la disponibilidad. Fusionarlas obligaría a crear tickets en estado provisional, que es justo lo que el enunciado pide evitar.
+2. **`mensaje_cola` guarda el estado del mensaje en el broker** (`PUBLICADO`, `ENTREGADO`, `ACK`, `NACK`, `DLQ`) junto con el número de intentos. Es lo que permite reconstruir qué pasó con una reserva sin depender de la consola de RabbitMQ, y es el "estado de cola" que pide el entregable.
+3. **Un certificado nunca se borra ni se sobreescribe.** Revocarlo agrega una fila en `revocacion` y cambia su estado, de modo que la verificación pública pueda responder *revocado, por este motivo* en vez de simplemente *no válido* (Excepción 2a del CDU-AP-2).
+
+El campo `cupos_disponibles` de `evento` es el punto de contención del sistema: solo lo modifica el worker de reservas, con un `UPDATE` condicionado a que el valor siga siendo mayor que cero (RNF-AP-06).
+
 ## Mockups UI/UX
 
 ### Catalogo del sistema
