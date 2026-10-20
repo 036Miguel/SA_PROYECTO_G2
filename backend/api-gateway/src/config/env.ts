@@ -35,4 +35,12 @@ export const env = {
     clientEmail: process.env.GCS_CLIENT_EMAIL ?? '',
     privateKey: (process.env.GCS_PRIVATE_KEY ?? '').replace(/\\n/g, '\n'),
   },
+  // Federacion con el grupo aliado (API de solo lectura del catalogo).
+  // Sin apiKey la API /api/federation queda deshabilitada (503).
+  federation: {
+    apiKey: process.env.FEDERATION_API_KEY ?? '',
+    originId: process.env.FEDERATION_ORIGIN_ID ?? 'yousac',
+    originName: process.env.FEDERATION_ORIGIN_NAME ?? 'YoUSAC - Facultad de Ingeniería USAC',
+    originLabel: process.env.FEDERATION_ORIGIN_LABEL ?? 'Grabación Local - Facultad',
+  },
 };

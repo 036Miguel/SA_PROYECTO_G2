@@ -68,6 +68,11 @@ spec:
             - name: GCS_PRIVATE_KEY
               valueFrom:
                 secretKeyRef: { name: gcs-credentials, key: GCS_PRIVATE_KEY }
+            # Federacion: llave compartida con el grupo aliado. optional:
+            # sin el Secret el gateway arranca igual y la API queda en 503.
+            - name: FEDERATION_API_KEY
+              valueFrom:
+                secretKeyRef: { name: federation-secrets, key: FEDERATION_API_KEY, optional: true }
           resources:
             requests:
               cpu: 100m
