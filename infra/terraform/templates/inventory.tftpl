@@ -1,0 +1,11 @@
+# Archivo generado por Terraform (terraform apply). No editar a mano.
+[development]
+vm-development ansible_host=${development_ip} private_ip=${development_priv}
+
+[production_k3s]
+vm-production-k3s ansible_host=${production_ip} private_ip=${production_priv} public_ip=${production_ip}
+
+[all:vars]
+ansible_user=${ssh_user}
+ansible_ssh_private_key_file=${private_key_path}
+ansible_python_interpreter=/usr/bin/python3

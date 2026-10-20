@@ -1,0 +1,43 @@
+# ============================================================
+# Ingress perimetral de YoUSAC en K3s (Traefik, incluido en K3s).
+#
+# Convive con Academix Pass en el MISMO clúster y la MISMA IP publica:
+# el ruteo es por HOST (YoUSAC = yousac.<ip>.nip.io, Academix = <ip>.nip.io),
+# asi que ambos usan 80/443 sin pisarse. Un solo host, ruteo por PATH:
+#   /api/* -> Service api-gateway (ClusterIP :8080)  (sin quitar el prefijo)
+#   /*     -> Service frontend    (ClusterIP :80)
+# Front y API comparten origen => sin CORS ni cookies cross-site.
+#
+# TLS: cert-manager (ClusterIssuer letsencrypt-prod, compartido) emite el
+# certificado de Lets Encrypt para ${HOST}.
+# ============================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: yousac-ingress
+  namespace: yousac
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: ["${HOST}"]
+      secretName: yousac-tls
+  rules:
+    - host: "${HOST}"
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: api-gateway
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80

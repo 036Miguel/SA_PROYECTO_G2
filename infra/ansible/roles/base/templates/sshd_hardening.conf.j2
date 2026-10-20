@@ -1,0 +1,8 @@
+# Gestionado por Ansible (rol base)
+PermitRootLogin {{ ssh_permit_root_login }}
+PasswordAuthentication {{ ssh_password_authentication }}
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+MaxAuthTries {{ ssh_max_auth_tries }}
+X11Forwarding no
+PermitEmptyPasswords no

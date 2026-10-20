@@ -1,0 +1,7 @@
+---
+# Vacio = ultima version estable. Para fijar una: "v1.31.4+k3s1"
+k3s_version: ""
+k3s_install_url: https://get.k3s.io
+k3s_kubeconfig_remote: /etc/rancher/k3s/k3s.yaml
+# Destino en la maquina de administracion (queda fuera de git).
+k3s_kubeconfig_local: "{{ playbook_dir }}/../kubeconfig/k3s-production.yaml"

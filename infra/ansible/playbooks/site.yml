@@ -1,0 +1,6 @@
+---
+# Punto de entrada: configura toda la infraestructura de forma desatendida.
+- import_playbook: base.yml
+- import_playbook: docker.yml
+- import_playbook: observability.yml
+- import_playbook: k3s.yml

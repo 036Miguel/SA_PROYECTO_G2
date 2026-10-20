@@ -5,6 +5,7 @@
 -- nivel de esquema; en la nube puedes separarlas en instancias
 -- distintas si lo requieres).
 -- Se ejecuta AL FINAL, cuando las 3 bases ya existen.
+-- Se debe de colocar la contraseña en el campo changeme
 -- ============================================================
 
 CREATE USER IF NOT EXISTS 'app_user'@'%' IDENTIFIED BY 'changeme';
