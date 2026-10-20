@@ -1,0 +1,11 @@
+---
+base_packages:
+  - git
+  - curl
+  - htop
+  - net-tools
+
+# Securizacion de SSH
+ssh_permit_root_login: "no"
+ssh_password_authentication: "no"
+ssh_max_auth_tries: 3

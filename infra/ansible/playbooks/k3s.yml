@@ -1,0 +1,5 @@
+---
+- name: K3s server / control-plane (vm-production-k3s)
+  hosts: production_k3s
+  roles:
+    - k3s

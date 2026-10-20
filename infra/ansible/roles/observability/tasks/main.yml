@@ -1,0 +1,72 @@
+---
+# ---------- Metricas: node-exporter (puerto 9100) ----------
+- name: Instalar node-exporter
+  ansible.builtin.apt:
+    name: "{{ node_exporter_package }}"
+    state: present
+    update_cache: true
+
+- name: Habilitar y arrancar node-exporter
+  ansible.builtin.service:
+    name: prometheus-node-exporter
+    state: started
+    enabled: true
+
+# ---------- Logs: rotacion de los logs de contenedores ----------
+# Sin limite, el log json-file de Docker crece hasta llenar el disco con
+# dos stacks de contenedores corriendo en la misma VM.
+- name: Configurar rotacion de logs de Docker
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      {
+        "log-driver": "json-file",
+        "log-opts": { "max-size": "{{ docker_log_max_size }}", "max-file": "{{ docker_log_max_file }}" }
+      }
+  notify: Reiniciar docker
+
+# ---------- Logs: recolector Fluent Bit ----------
+- name: Agregar llave GPG de Fluent Bit
+  ansible.builtin.get_url:
+    url: "{{ fluentbit_repo_key_url }}"
+    dest: /etc/apt/keyrings/fluentbit.asc
+    mode: "0644"
+
+- name: Agregar repositorio de Fluent Bit
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [signed-by=/etc/apt/keyrings/fluentbit.asc]
+      https://packages.fluentbit.io/ubuntu/{{ ansible_facts['distribution_release'] }}
+      {{ ansible_facts['distribution_release'] }} main
+    filename: fluent-bit
+    state: present
+
+- name: Instalar Fluent Bit
+  ansible.builtin.apt:
+    name: fluent-bit
+    state: present
+    update_cache: true
+
+- name: Crear directorio de salida de logs
+  ansible.builtin.file:
+    path: "{{ fluentbit_output_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Configurar Fluent Bit (logs de contenedores + journald)
+  ansible.builtin.template:
+    src: fluent-bit.conf.j2
+    dest: /etc/fluent-bit/fluent-bit.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reiniciar fluent-bit
+
+- name: Habilitar y arrancar Fluent Bit
+  ansible.builtin.service:
+    name: fluent-bit
+    state: started
+    enabled: true

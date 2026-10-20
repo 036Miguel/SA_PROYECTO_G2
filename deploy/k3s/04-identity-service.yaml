@@ -1,0 +1,145 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-service
+  namespace: yousac
+  labels:
+    app: identity-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: identity-service
+  template:
+    metadata:
+      labels:
+        app: identity-service
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      containers:
+        - name: identity-service
+          # El pipeline de CD actualiza este tag con `kubectl set image`
+          # tras publicar un release — ver .github/workflows/ci-cd.yml.
+          image: ${REGISTRY}/identity-service:${TAG}
+          ports:
+            - containerPort: 50051
+          env:
+            - name: DB_HOST
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: DB_HOST }
+            - name: DB_PORT
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: DB_PORT }
+            - name: DB_NAME
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: IDENTITY_DB_NAME }
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef: { name: cloudsql-credentials, key: DB_USER }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: cloudsql-credentials, key: DB_PASSWORD }
+            - name: JWT_EXPIRES_IN
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: JWT_EXPIRES_IN }
+            - name: BCRYPT_SALT_ROUNDS
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: BCRYPT_SALT_ROUNDS }
+            - name: ALLOWED_EMAIL_DOMAINS
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: ALLOWED_EMAIL_DOMAINS }
+            - name: SMTP_HOST
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: SMTP_HOST }
+            - name: SMTP_PORT
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: SMTP_PORT }
+            - name: SMTP_SECURE
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: SMTP_SECURE }
+            - name: SMTP_FROM
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: SMTP_FROM }
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: { name: identity-service-secrets, key: JWT_SECRET }
+            - name: GOOGLE_CLIENT_ID
+              valueFrom:
+                secretKeyRef: { name: identity-service-secrets, key: GOOGLE_CLIENT_ID }
+            - name: SMTP_USER
+              valueFrom:
+                secretKeyRef: { name: identity-service-secrets, key: SMTP_USER }
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: identity-service-secrets, key: SMTP_PASSWORD }
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+          # Ninguno de los 3 lenguajes del backend implementa el
+          # protocolo estandar grpc.health.v1.Health — tcpSocket (¿esta
+          # el puerto escuchando?) es el chequeo correcto sin tener que
+          # tocar codigo de aplicacion para agregar ese servicio.
+          livenessProbe:
+            tcpSocket:
+              port: 50051
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            failureThreshold: 3
+          readinessProbe:
+            tcpSocket:
+              port: 50051
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+
+        # Sidecar: tunel cifrado y autenticado hacia Cloud SQL. La app
+        # de arriba le habla a 127.0.0.1:3306 como si la BD fuera local
+        # — nunca sale directo a la IP publica de Cloud SQL ni depende
+        # de la IP (efimera) de este pod para "Authorized Networks".
+        - name: cloud-sql-proxy
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.14.0
+          args:
+            - "--address=127.0.0.1"
+            - "--port=3306"
+            - "--credentials-file=/secrets/cloudsql/credentials.json"
+            - "$(CLOUD_SQL_INSTANCE_CONNECTION_NAME)"
+          env:
+            - name: CLOUD_SQL_INSTANCE_CONNECTION_NAME
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: CLOUD_SQL_INSTANCE_CONNECTION_NAME }
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
+          volumeMounts:
+            - name: cloudsql-proxy-key
+              mountPath: /secrets/cloudsql
+              readOnly: true
+      volumes:
+        - name: cloudsql-proxy-key
+          secret:
+            secretName: cloudsql-proxy-key
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity-service
+  namespace: yousac
+spec:
+  # ClusterIP: solo alcanzable DENTRO del cluster — la malla de
+  # microservicios gRPC nunca se expone al exterior directamente
+  # (requisito explicito: nada de NodePort/LoadBalancer aqui).
+  type: ClusterIP
+  selector:
+    app: identity-service
+  ports:
+    - port: 50051
+      targetPort: 50051

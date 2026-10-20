@@ -1,0 +1,26 @@
+# Gestionado por Ansible (rol observability)
+[SERVICE]
+    Flush        5
+    Log_Level    info
+    Parsers_File parsers.conf
+
+# Logs de TODOS los contenedores (Academix + YoUSAC comparten la VM)
+[INPUT]
+    Name         tail
+    Path         /var/lib/docker/containers/*/*-json.log
+    Tag          docker.*
+    Parser       docker
+    Refresh_Interval 10
+
+# Logs del sistema (ssh, docker, kernel)
+[INPUT]
+    Name         systemd
+    Tag          host.*
+    Systemd_Filter _SYSTEMD_UNIT=docker.service
+    Systemd_Filter _SYSTEMD_UNIT=ssh.service
+
+[OUTPUT]
+    Name         file
+    Match        *
+    Path         {{ fluentbit_output_dir }}
+    Mkdir        true
