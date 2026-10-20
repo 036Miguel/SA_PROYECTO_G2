@@ -373,3 +373,10 @@ logs/
 /.plugins/
 /.opencode-skills/
 
+
+# --- IaC (Terraform / Ansible): nunca versionar estado ni credenciales ---
+infra/**/.terraform/
+infra/**/*.tfstate*
+infra/**/*.tfvars
+infra/ansible/inventory/hosts.ini
+infra/ansible/kubeconfig/

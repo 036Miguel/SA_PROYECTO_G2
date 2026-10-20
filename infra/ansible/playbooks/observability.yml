@@ -1,0 +1,5 @@
+---
+- name: Agentes de metricas y logs (vm-development)
+  hosts: development
+  roles:
+    - observability

@@ -1,0 +1,5 @@
+---
+- name: Configuracion base (todas las VMs)
+  hosts: all
+  roles:
+    - base
