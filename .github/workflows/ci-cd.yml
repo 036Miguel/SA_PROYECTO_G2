@@ -316,7 +316,7 @@ jobs:
         working-directory: infra/terraform-storage
       - name: Terraform apply (bucket + politica de acceso)
         working-directory: infra/terraform-storage
-        run: terraform apply -auto-approve -input=false -var "project_id=${{ secrets.GCP_PROJECT_ID }}" -var "bucket_name=${{ secrets.GCS_BUCKET_NAME }}"
+        run: terraform apply -auto-approve -input=false -var "project_id=${{ secrets.GCP_PROJECT_ID }}" -var "bucket_name=${{ secrets.GCS_BUCKET_NAME || 'yousac-material-adjunto' }}"
 
   deploy-dev:
     name: Deploy DEV · Docker Compose (vm-development)
@@ -324,6 +324,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v4
       - name: Preparar llave SSH
@@ -361,6 +362,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v4
       - name: Preparar llave SSH
