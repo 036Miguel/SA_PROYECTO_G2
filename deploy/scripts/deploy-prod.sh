@@ -76,6 +76,13 @@ kubectl -n "$NS" create secret generic gcs-credentials \
   --from-literal=GCS_PRIVATE_KEY="$GCS_PRIVATE_KEY" \
   --dry-run=client -o yaml | kubectl apply -f -
 
+# Federacion (opcional): sin FEDERATION_API_KEY la API de federacion queda deshabilitada.
+if [ -n "${FEDERATION_API_KEY:-}" ]; then
+  kubectl -n "$NS" create secret generic federation-secrets \
+    --from-literal=FEDERATION_API_KEY="$FEDERATION_API_KEY" \
+    --dry-run=client -o yaml | kubectl apply -f -
+fi
+
 printf '%s' "$CLOUDSQL_PROXY_KEY" > "$KEY_FILE"
 kubectl -n "$NS" create secret generic cloudsql-proxy-key \
   --from-file=credentials.json="$KEY_FILE" \
