@@ -7,10 +7,10 @@ name: CI/CD
 # aunque el trigger no haya sido un PR.
 #
 # Tras publicar las imagenes (solo en tags v*.*.* que esten en main):
-#   provision  -> Terraform (infra/terraform) + Ansible (infra/ansible) crean y
-#                 configuran las 2 VMs COMPARTIDAS con Academix Pass
-#   deploy-dev -> Docker Compose en vm-development   (deploy/docker-compose.vm.yml)
-#   deploy-prod-> Deployments/Services/Ingress en K3s (deploy/k3s)
+#   provision        -> Terraform (infra/terraform): VPC, subredes, NAT, firewall,
+#                       IP estatica y clúster GKE
+#   configure-deploy -> Ansible (infra/ansible): Secrets, ConfigMap, Deployments,
+#                       Services, Redis (PVC) e Ingress HTTPS en GKE
 on:
   pull_request:
     branches: [main, develop]
@@ -198,32 +198,24 @@ jobs:
             ghcr.io/${{ steps.vars.outputs.owner }}/${{ matrix.image }}:latest
 
   # ----------------------------------------------------------------------
-  # Infraestructura como codigo: Terraform crea red, firewall, IPs fijas y las
-  # 2 VMs COMPARTIDAS con Academix Pass (mismo codigo, mismo estado remoto =>
-  # idempotente: si la otra pipeline ya las creo, aqui no hay cambios).
-  # Ansible deja las VMs configuradas (Docker, usuarios, agentes, K3s).
+  # 1) Terraform: crea TODA la infraestructura en GCP (VPC, subredes publica y
+  #    privada, Cloud NAT, firewall, IP estatica global y el clúster GKE).
+  #    Idempotente: si ya existe, no cambia nada.
   # ----------------------------------------------------------------------
   provision:
-    name: Provision · Terraform + Ansible
+    name: Provision · Terraform (VPC + GKE)
     needs: build-and-push
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
-      dev_ip: ${{ steps.ips.outputs.dev_ip }}
-      prod_ip: ${{ steps.ips.outputs.prod_ip }}
+      cluster_name: ${{ steps.out.outputs.cluster_name }}
+      cluster_location: ${{ steps.out.outputs.cluster_location }}
+      ingress_ip: ${{ steps.out.outputs.ingress_ip }}
+      ingress_ip_name: ${{ steps.out.outputs.ingress_ip_name }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Preparar llave SSH (la publica se deriva de la privada)
-        env:
-          SSH_KEY: ${{ secrets.VM_SSH_KEY }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/yousac_deploy_key
-          chmod 600 ~/.ssh/yousac_deploy_key
-          ssh-keygen -y -f ~/.ssh/yousac_deploy_key > ~/.ssh/yousac_deploy_key.pub
 
       - uses: google-github-actions/auth@v2
         with:
@@ -233,19 +225,18 @@ jobs:
         with:
           terraform_wrapper: false
 
-      # El runner es efimero: el estado vive en un bucket de GCS. El prefijo DEBE
-      # ser el mismo que usa el repo de Academix Pass para compartir las VMs.
+      # El runner es efimero: el estado vive en un bucket de GCS, con un
+      # prefijo PROPIO de YoUSAC (no comparte estado con la practica de VMs).
       - name: Configurar backend remoto del estado
         working-directory: infra/terraform
         env:
           TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
-          TF_STATE_PREFIX: ${{ vars.TF_STATE_PREFIX || 'practica-9' }}
         run: |
           cat > backend.tf <<EOF
           terraform {
             backend "gcs" {
               bucket = "$TF_STATE_BUCKET"
-              prefix = "$TF_STATE_PREFIX"
+              prefix = "yousac-gke"
             }
           }
           EOF
@@ -254,32 +245,89 @@ jobs:
         working-directory: infra/terraform
         run: terraform init -input=false
 
-      - name: Terraform apply (VPC, firewall, IPs fijas y 2 VMs)
+      - name: Terraform apply (VPC, firewall, IP estatica y clúster GKE)
         working-directory: infra/terraform
         run: terraform apply -auto-approve -input=false -var "project_id=${{ secrets.GCP_PROJECT_ID }}"
 
-      - name: Leer IPs publicas
-        id: ips
+      - name: Leer salidas
+        id: out
         working-directory: infra/terraform
         run: |
-          echo "dev_ip=$(terraform output -raw vm_development_public_ip)" >> "$GITHUB_OUTPUT"
-          echo "prod_ip=$(terraform output -raw vm_production_k3s_public_ip)" >> "$GITHUB_OUTPUT"
+          echo "cluster_name=$(terraform output -raw cluster_name)" >> "$GITHUB_OUTPUT"
+          echo "cluster_location=$(terraform output -raw cluster_location)" >> "$GITHUB_OUTPUT"
+          echo "ingress_ip=$(terraform output -raw ingress_ip)" >> "$GITHUB_OUTPUT"
+          echo "ingress_ip_name=$(terraform output -raw ingress_ip_name)" >> "$GITHUB_OUTPUT"
 
-      - name: Instalar Ansible
-        run: pipx install ansible-core
+  # ----------------------------------------------------------------------
+  # 2) Ansible: configura y despliega la aplicacion en el clúster recien creado
+  #    (namespace, Secrets desde GitHub Secrets, ConfigMap, Deployments con
+  #    replicas/limites/probes, Services ClusterIP, Redis con PVC, Ingress
+  #    HTTPS). Idempotente: se puede re-ejecutar sin efectos secundarios.
+  # ----------------------------------------------------------------------
+  configure-deploy:
+    name: Configure & Deploy · Ansible (GKE)
+    needs: provision
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
 
-      - name: Esperar a que las VMs acepten SSH
-        working-directory: infra/ansible
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+        with:
+          install_components: gke-gcloud-auth-plugin
+
+      - name: Obtener credenciales del clúster
+        uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: ${{ needs.provision.outputs.cluster_name }}
+          location: ${{ needs.provision.outputs.cluster_location }}
+
+      - name: Instalar Ansible y dependencias de Kubernetes
         run: |
-          for i in $(seq 1 30); do
-            ansible all -m ping && exit 0
-            echo "VMs aun no responden por SSH, reintento $i/30..."; sleep 10
-          done
-          exit 1
+          pipx install ansible-core
+          pipx inject ansible-core kubernetes PyYAML jsonpatch
+          ansible-galaxy collection install -r infra/ansible/requirements.yml
 
-      - name: Ansible (base + docker + observabilidad + k3s)
+      - name: Ansible (configurar y desplegar)
         working-directory: infra/ansible
-        run: ansible-playbook playbooks/site.yml
+        env:
+          INGRESS_IP: ${{ needs.provision.outputs.ingress_ip }}
+          INGRESS_IP_NAME: ${{ needs.provision.outputs.ingress_ip_name }}
+          IMAGE_TAG: ${{ github.ref_name }}
+          GHCR_USER: ${{ github.repository_owner }}
+          GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN || secrets.GITHUB_TOKEN }}
+          CLOUD_SQL_INSTANCE_CONNECTION_NAME: ${{ secrets.CLOUD_SQL_INSTANCE_CONNECTION_NAME }}
+          CLOUDSQL_PROXY_KEY: ${{ secrets.CLOUDSQL_PROXY_KEY }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          GCS_BUCKET_NAME: ${{ secrets.GCS_BUCKET_NAME }}
+          GCS_PROJECT_ID: ${{ secrets.GCS_PROJECT_ID }}
+          GCS_CLIENT_EMAIL: ${{ secrets.GCS_CLIENT_EMAIL }}
+          GCS_PRIVATE_KEY: ${{ secrets.GCS_PRIVATE_KEY }}
+          FEDERATION_API_KEY: ${{ secrets.FEDERATION_API_KEY }}
+        run: |
+          export REGISTRY="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          ansible-playbook playbooks/site.yml
+
+      - name: Resumen
+        env:
+          INGRESS_IP: ${{ needs.provision.outputs.ingress_ip }}
+        run: |
+          {
+            echo "## YoUSAC desplegado en GKE (${GITHUB_REF_NAME})"
+            echo "- URL: https://${INGRESS_IP}.nip.io"
+            echo "- El certificado HTTPS administrado por Google puede tardar 15-60 min en quedar Active la primera vez."
+            echo "- Estado: \`kubectl -n yousac get managedcertificate,ingress,pods\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # Bucket de Material Adjunto + politica de acceso (estado propio de YoUSAC).
   # No bloquea el despliegue: si falla, las apps siguen usando el bucket existente.
@@ -317,100 +365,3 @@ jobs:
       - name: Terraform apply (bucket + politica de acceso)
         working-directory: infra/terraform-storage
         run: terraform apply -auto-approve -input=false -var "project_id=${{ secrets.GCP_PROJECT_ID }}" -var "bucket_name=${{ secrets.GCS_BUCKET_NAME || 'yousac-material-adjunto' }}"
-
-  deploy-dev:
-    name: Deploy DEV · Docker Compose (vm-development)
-    needs: provision
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: read
-    steps:
-      - uses: actions/checkout@v4
-      - name: Preparar llave SSH
-        env:
-          SSH_KEY: ${{ secrets.VM_SSH_KEY }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/yousac_deploy_key
-          chmod 600 ~/.ssh/yousac_deploy_key
-      - name: Desplegar
-        env:
-          DEV_IP: ${{ needs.provision.outputs.dev_ip }}
-          TAG: ${{ github.ref_name }}
-          GHCR_USER: ${{ github.actor }}
-          GHCR_TOKEN: ${{ secrets.GHCR_PULL_TOKEN || secrets.GITHUB_TOKEN }}
-          CLOUD_SQL_INSTANCE_CONNECTION_NAME: ${{ secrets.CLOUD_SQL_INSTANCE_CONNECTION_NAME }}
-          CLOUDSQL_PROXY_KEY: ${{ secrets.CLOUDSQL_PROXY_KEY }}
-          DB_USER: ${{ secrets.DB_USER }}
-          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
-          JWT_SECRET: ${{ secrets.JWT_SECRET }}
-          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-          SMTP_USER: ${{ secrets.SMTP_USER }}
-          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-          GCS_BUCKET_NAME: ${{ secrets.GCS_BUCKET_NAME }}
-          GCS_PROJECT_ID: ${{ secrets.GCS_PROJECT_ID }}
-          GCS_CLIENT_EMAIL: ${{ secrets.GCS_CLIENT_EMAIL }}
-          GCS_PRIVATE_KEY: ${{ secrets.GCS_PRIVATE_KEY }}
-          FEDERATION_API_KEY: ${{ secrets.FEDERATION_API_KEY }}
-        run: |
-          export REGISTRY="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
-          bash deploy/scripts/deploy-dev.sh
-
-  deploy-prod:
-    name: Deploy PROD · K3s + Ingress (vm-production-k3s)
-    needs: provision
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: read
-    steps:
-      - uses: actions/checkout@v4
-      - name: Preparar llave SSH
-        env:
-          SSH_KEY: ${{ secrets.VM_SSH_KEY }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/yousac_deploy_key
-          chmod 600 ~/.ssh/yousac_deploy_key
-      - name: Desplegar en K3s
-        env:
-          PROD_IP: ${{ needs.provision.outputs.prod_ip }}
-          TAG: ${{ github.ref_name }}
-          LETSENCRYPT_EMAIL: ${{ secrets.LETSENCRYPT_EMAIL }}
-          GHCR_USER: ${{ github.repository_owner }}
-          GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN || secrets.GITHUB_TOKEN }}
-          CLOUD_SQL_INSTANCE_CONNECTION_NAME: ${{ secrets.CLOUD_SQL_INSTANCE_CONNECTION_NAME }}
-          CLOUDSQL_PROXY_KEY: ${{ secrets.CLOUDSQL_PROXY_KEY }}
-          DB_USER: ${{ secrets.DB_USER }}
-          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
-          JWT_SECRET: ${{ secrets.JWT_SECRET }}
-          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-          SMTP_USER: ${{ secrets.SMTP_USER }}
-          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-          GCS_BUCKET_NAME: ${{ secrets.GCS_BUCKET_NAME }}
-          GCS_PROJECT_ID: ${{ secrets.GCS_PROJECT_ID }}
-          GCS_CLIENT_EMAIL: ${{ secrets.GCS_CLIENT_EMAIL }}
-          GCS_PRIVATE_KEY: ${{ secrets.GCS_PRIVATE_KEY }}
-          FEDERATION_API_KEY: ${{ secrets.FEDERATION_API_KEY }}
-        run: |
-          export REGISTRY="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
-          bash deploy/scripts/deploy-prod.sh
-
-  summary:
-    name: Resumen de entornos
-    needs: [provision, deploy-dev, deploy-prod]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Resumen
-        env:
-          DEV_IP: ${{ needs.provision.outputs.dev_ip }}
-          PROD_IP: ${{ needs.provision.outputs.prod_ip }}
-        run: |
-          {
-            echo "## YoUSAC desplegado (${GITHUB_REF_NAME})"
-            echo "| Entorno | IP fija | URL |"
-            echo "|---|---|---|"
-            echo "| Dev (Docker Compose) | $DEV_IP | http://$DEV_IP:8081 |"
-            echo "| Prod (K3s + Ingress) | $PROD_IP | https://yousac.${PROD_IP//./-}.nip.io |"
-          } >> "$GITHUB_STEP_SUMMARY"

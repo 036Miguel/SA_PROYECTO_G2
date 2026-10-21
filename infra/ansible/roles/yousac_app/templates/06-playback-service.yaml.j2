@@ -1,27 +1,27 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: analytics-service
+  name: playback-service
   namespace: yousac
   labels:
-    app: analytics-service
+    app: playback-service
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: analytics-service
+      app: playback-service
   template:
     metadata:
       labels:
-        app: analytics-service
+        app: playback-service
     spec:
       imagePullSecrets:
         - name: ghcr-pull-secret
       containers:
-        - name: analytics-service
-          image: ${REGISTRY}/analytics-service:${TAG}
+        - name: playback-service
+          image: {{ registry }}/playback-service:{{ image_tag }}
           ports:
-            - containerPort: 50053
+            - containerPort: 50052
           env:
             - name: DB_HOST
               valueFrom:
@@ -31,47 +31,31 @@ spec:
                 configMapKeyRef: { name: app-config, key: DB_PORT }
             - name: DB_NAME
               valueFrom:
-                configMapKeyRef: { name: app-config, key: ANALYTICS_DB_NAME }
+                configMapKeyRef: { name: app-config, key: PLAYBACK_DB_NAME }
             - name: DB_USER
               valueFrom:
                 secretKeyRef: { name: cloudsql-credentials, key: DB_USER }
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef: { name: cloudsql-credentials, key: DB_PASSWORD }
-            - name: REDIS_HOST
-              valueFrom:
-                configMapKeyRef: { name: app-config, key: REDIS_HOST }
-            - name: REDIS_PORT
-              valueFrom:
-                configMapKeyRef: { name: app-config, key: REDIS_PORT }
-            - name: CACHE_TTL_RANKING
-              valueFrom:
-                configMapKeyRef: { name: app-config, key: CACHE_TTL_RANKING }
-            - name: CACHE_TTL_TENDENCIAS
-              valueFrom:
-                configMapKeyRef: { name: app-config, key: CACHE_TTL_TENDENCIAS }
-            - name: PLAYBACK_SERVICE_URL
-              valueFrom:
-                configMapKeyRef: { name: app-config, key: PLAYBACK_SERVICE_URL }
           resources:
-            # mysql-connector-python + grpcio son mas pesados en frio que
-            # el resto — se le da algo mas de margen que a Node/Go.
+            # Binario de Go: el mas liviano de los 6 componentes.
             requests:
-              cpu: 100m
-              memory: 192Mi
+              cpu: 50m
+              memory: 64Mi
             limits:
-              cpu: 300m
-              memory: 384Mi
+              cpu: 200m
+              memory: 128Mi
           livenessProbe:
             tcpSocket:
-              port: 50053
-            initialDelaySeconds: 20
+              port: 50052
+            initialDelaySeconds: 15
             periodSeconds: 15
             failureThreshold: 3
           readinessProbe:
             tcpSocket:
-              port: 50053
-            initialDelaySeconds: 10
+              port: 50052
+            initialDelaySeconds: 5
             periodSeconds: 10
             failureThreshold: 3
 
@@ -105,12 +89,12 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: analytics-service
+  name: playback-service
   namespace: yousac
 spec:
   type: ClusterIP
   selector:
-    app: analytics-service
+    app: playback-service
   ports:
-    - port: 50053
-      targetPort: 50053
+    - port: 50052
+      targetPort: 50052

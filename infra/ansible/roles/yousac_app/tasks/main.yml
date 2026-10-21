@@ -1,0 +1,162 @@
+---
+- name: Verificar que llegaron todos los valores requeridos
+  ansible.builtin.assert:
+    that:
+      - item.value | length > 0
+    fail_msg: "Falta el valor de {{ item.key }} (secreto de GitHub o salida de Terraform)."
+    quiet: true
+  loop: "{{ required | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  vars:
+    required:
+      INGRESS_IP: "{{ ingress_ip }}"
+      INGRESS_IP_NAME: "{{ ingress_ip_name }}"
+      REGISTRY: "{{ registry }}"
+      IMAGE_TAG: "{{ image_tag }}"
+      CLOUD_SQL_INSTANCE_CONNECTION_NAME: "{{ cloud_sql_instance }}"
+      GCS_BUCKET_NAME: "{{ gcs_bucket_name }}"
+      GCS_PROJECT_ID: "{{ gcs_project_id }}"
+      DB_USER: "{{ lookup('env', 'DB_USER') }}"
+      DB_PASSWORD: "{{ lookup('env', 'DB_PASSWORD') }}"
+      JWT_SECRET: "{{ lookup('env', 'JWT_SECRET') }}"
+      GOOGLE_CLIENT_ID: "{{ lookup('env', 'GOOGLE_CLIENT_ID') }}"
+      SMTP_USER: "{{ lookup('env', 'SMTP_USER') }}"
+      SMTP_PASSWORD: "{{ lookup('env', 'SMTP_PASSWORD') }}"
+      GCS_CLIENT_EMAIL: "{{ lookup('env', 'GCS_CLIENT_EMAIL') }}"
+      GCS_PRIVATE_KEY: "{{ lookup('env', 'GCS_PRIVATE_KEY') }}"
+      CLOUDSQL_PROXY_KEY: "{{ lookup('env', 'CLOUDSQL_PROXY_KEY') }}"
+      GHCR_USER: "{{ lookup('env', 'GHCR_USER') }}"
+      GHCR_PULL_TOKEN: "{{ lookup('env', 'GHCR_PULL_TOKEN') }}"
+  no_log: true
+
+- name: Namespace
+  kubernetes.core.k8s:
+    state: present
+    template: 00-namespace.yaml.j2
+
+# ---------- Secretos (nunca en el repo: vienen de GitHub Secrets) ----------
+- name: Secret cloudsql-credentials
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata: { name: cloudsql-credentials, namespace: "{{ namespace }}" }
+      type: Opaque
+      stringData:
+        DB_USER: "{{ lookup('env', 'DB_USER') }}"
+        DB_PASSWORD: "{{ lookup('env', 'DB_PASSWORD') }}"
+  no_log: true
+
+- name: Secret identity-service-secrets
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata: { name: identity-service-secrets, namespace: "{{ namespace }}" }
+      type: Opaque
+      stringData:
+        JWT_SECRET: "{{ lookup('env', 'JWT_SECRET') }}"
+        GOOGLE_CLIENT_ID: "{{ lookup('env', 'GOOGLE_CLIENT_ID') }}"
+        SMTP_USER: "{{ lookup('env', 'SMTP_USER') }}"
+        SMTP_PASSWORD: "{{ lookup('env', 'SMTP_PASSWORD') }}"
+  no_log: true
+
+- name: Secret gcs-credentials
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata: { name: gcs-credentials, namespace: "{{ namespace }}" }
+      type: Opaque
+      stringData:
+        GCS_CLIENT_EMAIL: "{{ lookup('env', 'GCS_CLIENT_EMAIL') }}"
+        GCS_PRIVATE_KEY: "{{ lookup('env', 'GCS_PRIVATE_KEY') }}"
+  no_log: true
+
+- name: Secret cloudsql-proxy-key
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata: { name: cloudsql-proxy-key, namespace: "{{ namespace }}" }
+      type: Opaque
+      stringData:
+        credentials.json: "{{ lookup('env', 'CLOUDSQL_PROXY_KEY') }}"
+  no_log: true
+
+- name: Secret federation-secrets (opcional)
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata: { name: federation-secrets, namespace: "{{ namespace }}" }
+      type: Opaque
+      stringData:
+        FEDERATION_API_KEY: "{{ lookup('env', 'FEDERATION_API_KEY') }}"
+  when: lookup('env', 'FEDERATION_API_KEY') | length > 0
+  no_log: true
+
+- name: Secret ghcr-pull-secret (descarga de imagenes privadas de GHCR)
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata: { name: ghcr-pull-secret, namespace: "{{ namespace }}" }
+      type: kubernetes.io/dockerconfigjson
+      data:
+        .dockerconfigjson: >-
+          {{ {'auths': {'ghcr.io': {
+                'username': lookup('env', 'GHCR_USER'),
+                'password': lookup('env', 'GHCR_PULL_TOKEN'),
+                'auth': (lookup('env', 'GHCR_USER') ~ ':' ~ lookup('env', 'GHCR_PULL_TOKEN')) | b64encode
+          }}} | to_json | b64encode }}
+  no_log: true
+
+# ---------- Configuracion y cargas de trabajo ----------
+- name: ConfigMap app-config
+  kubernetes.core.k8s:
+    state: present
+    template: 01-configmap.yaml.j2
+
+- name: Desplegar Redis (PVC) y los microservicios
+  kubernetes.core.k8s:
+    state: present
+    template: "{{ item }}"
+    wait: true
+    wait_timeout: "{{ rollout_timeout }}"
+  loop:
+    - 03-redis.yaml.j2
+    - 04-identity-service.yaml.j2
+    - 05-catalog-service.yaml.j2
+    - 06-playback-service.yaml.j2
+    - 07-analytics-service.yaml.j2
+    - 08-api-gateway.yaml.j2
+    - 09-frontend.yaml.j2
+
+# ---------- Ingress + HTTPS ----------
+- name: Ingress, ManagedCertificate y redireccion HTTP->HTTPS
+  kubernetes.core.k8s:
+    state: present
+    template: 10-ingress.yaml.j2
+
+- name: Estado del certificado administrado (informativo)
+  kubernetes.core.k8s_info:
+    api_version: networking.gke.io/v1
+    kind: ManagedCertificate
+    name: yousac-cert
+    namespace: "{{ namespace }}"
+  register: cert
+  failed_when: false
+
+- name: Resumen
+  ansible.builtin.debug:
+    msg:
+      - "YoUSAC desplegado: https://{{ host }}"
+      - "Certificado: {{ (cert.resources[0].status.certificateStatus | default('pendiente')) if (cert.resources | default([]) | length > 0) else 'pendiente' }} (puede tardar 15-60 min en pasar a Active)"

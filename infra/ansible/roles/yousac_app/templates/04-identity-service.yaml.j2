@@ -21,7 +21,7 @@ spec:
         - name: identity-service
           # El pipeline de CD actualiza este tag con `kubectl set image`
           # tras publicar un release — ver .github/workflows/ci-cd.yml.
-          image: ghcr.io/036miguel/identity-service:latest
+          image: {{ registry }}/identity-service:{{ image_tag }}
           ports:
             - containerPort: 50051
           env:

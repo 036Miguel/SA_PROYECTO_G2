@@ -1,5 +1,0 @@
----
-- name: Docker y Docker Compose (vm-development)
-  hosts: development
-  roles:
-    - docker
