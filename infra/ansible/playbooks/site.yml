@@ -1,6 +1,13 @@
 ---
-# Punto de entrada: configura toda la infraestructura de forma desatendida.
-- import_playbook: base.yml
-- import_playbook: docker.yml
-- import_playbook: observability.yml
-- import_playbook: k3s.yml
+# Configura y despliega YoUSAC en el clúster GKE que Terraform acaba de crear.
+# Corre en el propio runner (localhost) contra la API de Kubernetes; el
+# kubeconfig lo deja google-github-actions/get-gke-credentials.
+#
+# Todos los valores llegan por variables de entorno (secretos de GitHub):
+# nada sensible vive en el repo.
+- name: Configurar y desplegar YoUSAC en GKE
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  roles:
+    - yousac_app

@@ -1,0 +1,58 @@
+# ============================================================
+# Ingress perimetral — UNICO punto de entrada HTTP/HTTPS publico.
+#   /api/* -> Service api-gateway (ClusterIP :8080)
+#   /*     -> Service frontend    (ClusterIP :80)
+# Front y API comparten origen => sin CORS ni cookies cross-site.
+#
+# GKE Ingress nativo (clase "gce"): crea un Google Cloud Load Balancer.
+# La IP estatica la crea Terraform; el certificado lo emite y renueva Google
+# (ManagedCertificate) para {{ host }}. Tarda ~15-60 min en quedar Active
+# la primera vez; mientras tanto HTTPS no responde.
+# ============================================================
+apiVersion: networking.gke.io/v1
+kind: ManagedCertificate
+metadata:
+  name: yousac-cert
+  namespace: {{ namespace }}
+spec:
+  domains:
+    - {{ host }}
+---
+# HTTP -> HTTPS (las cookies son Secure: por HTTP plano no funcionarian).
+apiVersion: networking.gke.io/v1beta1
+kind: FrontendConfig
+metadata:
+  name: yousac-frontend-config
+  namespace: {{ namespace }}
+spec:
+  redirectToHttps:
+    enabled: true
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: yousac-ingress
+  namespace: {{ namespace }}
+  annotations:
+    kubernetes.io/ingress.class: "gce"
+    kubernetes.io/ingress.global-static-ip-name: "{{ ingress_ip_name }}"
+    networking.gke.io/managed-certificates: "yousac-cert"
+    networking.gke.io/v1beta1.FrontendConfig: "yousac-frontend-config"
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /api/*
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: api-gateway
+                port:
+                  number: 8080
+          - path: /*
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80

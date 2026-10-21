@@ -19,13 +19,13 @@ spec:
         - name: ghcr-pull-secret
       containers:
         - name: frontend
-          image: ${REGISTRY}/frontend:${TAG}
+          image: {{ registry }}/frontend:{{ image_tag }}
           ports:
             - containerPort: 80
           env:
             # ":80" = Caddy sirve solo HTTP plano, sin intentar pedir un
             # certificado propio con Let's Encrypt — el TLS real lo
-            # termina el Ingress/Load Balancer de Traefik + cert-manager
+            # termina el Ingress de GKE (Google Load Balancer + ManagedCertificate)
             # (10-ingress.yaml), no este pod.
             - name: DOMAIN
               value: ":80"

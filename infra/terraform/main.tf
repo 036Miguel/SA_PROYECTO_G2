@@ -1,122 +1,94 @@
+# ============================================================
+# Infraestructura de YoUSAC en GCP (todo por Terraform, nada por consola):
+#   VPC + subred publica y privada + Cloud NAT + firewall,
+#   IP publica global estatica del Ingress y clúster GKE Autopilot.
+#
+# La base de datos (Cloud SQL) y el bucket de Material Adjunto ya existen y
+# se tratan como recursos externos (el bucket se adopta en ../terraform-storage).
+# ============================================================
 provider "google" {
   project = var.project_id
   region  = var.region
-  zone    = var.zone
 }
 
-locals {
-  # Etiquetas de red: las reglas de firewall se aplican por tag.
-  tag_node       = "${var.name_prefix}-node"
-  tag_k3s_server = "${var.name_prefix}-k3s-server"
-
-  ssh_key_metadata = "${var.ssh_user}:${trimspace(file(pathexpand(var.ssh_public_key_path)))}"
-}
-
-resource "google_project_service" "compute" {
-  service            = "compute.googleapis.com"
+# APIs necesarias. disable_on_destroy=false: no se apagan al destruir.
+resource "google_project_service" "apis" {
+  for_each = toset([
+    "compute.googleapis.com",
+    "container.googleapis.com",
+    "sqladmin.googleapis.com",
+    "iam.googleapis.com",
+  ])
+  service            = each.key
   disable_on_destroy = false
 }
 
-# ---- Red virtual privada y subred dedicada ----
+# ---- Red virtual privada ----
 resource "google_compute_network" "vpc" {
   name                    = "${var.name_prefix}-vpc"
   auto_create_subnetworks = false
 
-  depends_on = [google_project_service.compute]
+  depends_on = [google_project_service.apis]
 }
 
-resource "google_compute_subnetwork" "subnet" {
-  name          = "${var.name_prefix}-subnet"
+resource "google_compute_subnetwork" "public" {
+  name          = "${var.name_prefix}-public"
   region        = var.region
   network       = google_compute_network.vpc.id
-  ip_cidr_range = var.subnet_cidr
+  ip_cidr_range = var.public_subnet_cidr
 }
 
-# ---- IPs publicas estaticas (no cambian al reiniciar las VMs) ----
-resource "google_compute_address" "development" {
-  name   = "vm-development-ip"
-  region = var.region
-
-  depends_on = [google_project_service.compute]
+resource "google_compute_subnetwork" "private" {
+  name                     = "${var.name_prefix}-private"
+  region                   = var.region
+  network                  = google_compute_network.vpc.id
+  ip_cidr_range            = var.private_subnet_cidr
+  private_ip_google_access = true
 }
 
-resource "google_compute_address" "production_k3s" {
-  name   = "vm-production-k3s-ip"
-  region = var.region
-
-  depends_on = [google_project_service.compute]
+# Salida a Internet para recursos de la subred privada (sin IP publica).
+resource "google_compute_router" "router" {
+  name    = "${var.name_prefix}-router"
+  region  = var.region
+  network = google_compute_network.vpc.id
 }
 
-# ---- Maquinas virtuales ----
-resource "google_compute_instance" "development" {
-  name         = "vm-development"
-  machine_type = var.dev_machine_type
-  zone         = var.zone
+resource "google_compute_router_nat" "nat" {
+  name                               = "${var.name_prefix}-nat"
+  router                             = google_compute_router.router.name
+  region                             = var.region
+  nat_ip_allocate_option             = "AUTO_ONLY"
+  source_subnetwork_ip_ranges_to_nat = "LIST_OF_SUBNETWORKS"
 
-  # Cambiar el tipo de maquina exige apagarla; Terraform lo hace solo.
-  allow_stopping_for_update = true
-  tags                      = [local.tag_node]
-  labels                    = { role = "development" }
-
-  boot_disk {
-    initialize_params {
-      image = var.image
-      size  = var.dev_disk_size_gb
-    }
-  }
-
-  network_interface {
-    subnetwork = google_compute_subnetwork.subnet.id
-    access_config {
-      nat_ip = google_compute_address.development.address
-    }
-  }
-
-  metadata = {
-    ssh-keys       = local.ssh_key_metadata
-    enable-oslogin = "FALSE" # con OS Login activo GCP ignora las llaves de metadata
+  subnetwork {
+    name                    = google_compute_subnetwork.private.id
+    source_ip_ranges_to_nat = ["ALL_IP_RANGES"]
   }
 }
 
-resource "google_compute_instance" "production_k3s" {
-  name         = "vm-production-k3s"
-  machine_type = var.prod_machine_type
-  zone         = var.zone
+# ---- IP publica estatica del Ingress (el dominio nip.io se deriva de ella) ----
+resource "google_compute_global_address" "ingress" {
+  name = "${var.name_prefix}-ingress-ip"
 
-  allow_stopping_for_update = true
-  tags                      = [local.tag_node, local.tag_k3s_server]
-  labels                    = { role = "production-k3s" }
-
-  boot_disk {
-    initialize_params {
-      image = var.image
-      size  = var.prod_disk_size_gb
-    }
-  }
-
-  network_interface {
-    subnetwork = google_compute_subnetwork.subnet.id
-    access_config {
-      nat_ip = google_compute_address.production_k3s.address
-    }
-  }
-
-  metadata = {
-    ssh-keys       = local.ssh_key_metadata
-    enable-oslogin = "FALSE"
-  }
+  depends_on = [google_project_service.apis]
 }
 
-# ---- Inventario de Ansible generado a partir de las IPs reales ----
-resource "local_file" "ansible_inventory" {
-  filename        = "${path.module}/../ansible/inventory/hosts.ini"
-  file_permission = "0644"
-  content = templatefile("${path.module}/templates/inventory.tftpl", {
-    development_ip   = google_compute_address.development.address
-    production_ip    = google_compute_address.production_k3s.address
-    development_priv = google_compute_instance.development.network_interface[0].network_ip
-    production_priv  = google_compute_instance.production_k3s.network_interface[0].network_ip
-    ssh_user         = var.ssh_user
-    private_key_path = var.ansible_private_key_path
-  })
+# ---- Clúster GKE Autopilot ----
+resource "google_container_cluster" "gke" {
+  name     = var.cluster_name
+  location = var.region
+
+  enable_autopilot    = true
+  network             = google_compute_network.vpc.id
+  subnetwork          = google_compute_subnetwork.public.id
+  deletion_protection = false # el pipeline puede destruir/recrear el entorno
+
+  # GKE asigna solo los rangos secundarios de pods y servicios.
+  ip_allocation_policy {}
+
+  release_channel {
+    channel = "REGULAR"
+  }
+
+  depends_on = [google_project_service.apis]
 }

@@ -5,106 +5,31 @@ variable "project_id" {
 }
 
 variable "region" {
-  description = "Region de GCP."
+  description = "Region de GCP (el clúster Autopilot es regional)."
   type        = string
   default     = "us-central1"
 }
 
-variable "zone" {
-  description = "Zona de GCP para las VMs."
-  type        = string
-  default     = "us-central1-a"
-}
-
 variable "name_prefix" {
-  description = "Prefijo de los recursos (evita chocar con la infraestructura de la practica 8)."
+  description = "Prefijo de los recursos de red de YoUSAC."
   type        = string
-  default     = "academix9"
+  default     = "yousac"
 }
 
-variable "subnet_cidr" {
-  description = "Rango CIDR de la subred dedicada."
+variable "cluster_name" {
+  description = "Nombre del clúster GKE (distinto de 'yousac-cluster', creado a mano en la fase anterior)."
   type        = string
-  default     = "10.10.0.0/24"
+  default     = "yousac-gke"
 }
 
-# Las VMs ahora alojan DOS proyectos (Academix Pass y YoUSAC), asi que se
-# dimensionan por rol: dev corre ambos stacks de Docker Compose; prod corre
-# ambos conjuntos de pods de K3s + monitoreo.
-variable "dev_machine_type" {
-  description = "Tipo de maquina de vm-development (2 vCPU / 8 GB)."
+variable "public_subnet_cidr" {
+  description = "Subred publica: nodos/pods de GKE (el rango de pods y servicios lo asigna GKE)."
   type        = string
-  default     = "e2-standard-2"
+  default     = "10.20.0.0/20"
 }
 
-variable "prod_machine_type" {
-  description = "Tipo de maquina de vm-production-k3s (4 vCPU / 16 GB)."
+variable "private_subnet_cidr" {
+  description = "Subred privada: recursos internos sin IP publica; salen a Internet por Cloud NAT."
   type        = string
-  default     = "e2-standard-4"
-}
-
-variable "dev_disk_size_gb" {
-  description = "Disco de arranque de vm-development (GB). Solo se puede aumentar."
-  type        = number
-  default     = 40
-}
-
-variable "prod_disk_size_gb" {
-  description = "Disco de arranque de vm-production-k3s (GB). Solo se puede aumentar."
-  type        = number
-  default     = 60
-}
-
-variable "image" {
-  description = "Imagen base de las VMs."
-  type        = string
-  default     = "ubuntu-os-cloud/ubuntu-2204-lts"
-}
-
-variable "ssh_user" {
-  description = "Usuario Linux que se crea en las VMs con la llave publica."
-  type        = string
-  default     = "deploy"
-}
-
-variable "ssh_public_key_path" {
-  description = "Ruta a la llave publica SSH que se inyecta en las VMs."
-  type        = string
-  default     = "~/.ssh/yousac_deploy_key.pub"
-}
-
-variable "ansible_private_key_path" {
-  description = "Ruta (vista desde WSL/Ansible) a la llave privada; solo se escribe en el inventario."
-  type        = string
-  default     = "~/.ssh/yousac_deploy_key"
-}
-
-variable "ssh_source_ranges" {
-  description = "CIDRs con acceso SSH (22). Idealmente tu IP publica: [\"x.x.x.x/32\"]."
-  type        = list(string)
-  default     = ["0.0.0.0/0"]
-}
-
-variable "k3s_api_source_ranges" {
-  description = "CIDRs con acceso a la API de K3s (6443)."
-  type        = list(string)
-  default     = ["0.0.0.0/0"]
-}
-
-variable "telemetry_ports" {
-  description = "Puertos de telemetria: node-exporter, Prometheus, Grafana."
-  type        = list(string)
-  default     = ["9100", "9090", "3000"]
-}
-
-variable "telemetry_source_ranges" {
-  description = "CIDRs con acceso a los puertos de telemetria."
-  type        = list(string)
-  default     = ["0.0.0.0/0"]
-}
-
-variable "extra_web_ports" {
-  description = "Puertos HTTP adicionales publicos (YoUSAC dev sirve el frontend en 8081 porque 80/443 los ocupa Caddy de Academix)."
-  type        = list(string)
-  default     = ["8081"]
+  default     = "10.20.16.0/24"
 }

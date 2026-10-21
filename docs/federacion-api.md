@@ -2,7 +2,7 @@
 
 Contrato que **ambos grupos** implementan para exponer su catálogo de clases grabadas en **solo lectura**. Está pensado para que cada lado pueda cambiar su modelo interno sin romper al otro.
 
-- **Base URL YoUSAC (prod):** `https://yousac.136-111-80-205.nip.io/api/federation/v1`
+- **Base URL YoUSAC (GKE):** `https://<IP_INGRESS>.nip.io/api/federation/v1` (la IP del Ingress sale del resumen del pipeline o de `terraform output ingress_ip`)
 - **Autenticación:** cabecera `X-Federation-Key: <llave>`. Cada grupo genera su propia llave y se la entrega al otro por un canal privado. Sin llave: `401`; API deshabilitada: `503`.
 - **Formato:** JSON UTF-8. Solo `GET`.
 - **Por qué pasa por el Ingress que ya existe:** el Ingress envía todo `/api/*` al `api-gateway`; no hace falta exponer ningún servicio nuevo.
@@ -64,5 +64,5 @@ openssl rand -hex 32
 
 Prueba:
 ```bash
-curl -H "X-Federation-Key: <llave>" "https://yousac.136-111-80-205.nip.io/api/federation/v1/clases?pagina=1"
+curl -H "X-Federation-Key: <llave>" "https://<IP_INGRESS>.nip.io/api/federation/v1/clases?pagina=1"
 ```

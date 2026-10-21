@@ -1,78 +1,11 @@
-# Solo se abren los puertos estrictamente necesarios.
+# Cortafuegos de la VPC. GKE crea ademas sus propias reglas para el Ingress.
 
-resource "google_compute_firewall" "ssh" {
-  name          = "${var.name_prefix}-allow-ssh"
-  network       = google_compute_network.vpc.name
-  direction     = "INGRESS"
-  source_ranges = var.ssh_source_ranges
-  target_tags   = [local.tag_node]
-
-  allow {
-    protocol = "tcp"
-    ports    = ["22"]
-  }
-}
-
-resource "google_compute_firewall" "web" {
-  name          = "${var.name_prefix}-allow-web"
-  network       = google_compute_network.vpc.name
-  direction     = "INGRESS"
-  source_ranges = ["0.0.0.0/0"]
-  target_tags   = [local.tag_node]
-
-  allow {
-    protocol = "tcp"
-    ports    = ["80", "443"]
-  }
-}
-
-# Puertos HTTP extra (frontend de YoUSAC en dev, sin TLS).
-resource "google_compute_firewall" "web_extra" {
-  name          = "${var.name_prefix}-allow-web-extra"
-  network       = google_compute_network.vpc.name
-  direction     = "INGRESS"
-  source_ranges = ["0.0.0.0/0"]
-  target_tags   = [local.tag_node]
-
-  allow {
-    protocol = "tcp"
-    ports    = var.extra_web_ports
-  }
-}
-
-# API de Kubernetes: solo la VM del clúster.
-resource "google_compute_firewall" "k3s_api" {
-  name          = "${var.name_prefix}-allow-k3s-api"
-  network       = google_compute_network.vpc.name
-  direction     = "INGRESS"
-  source_ranges = var.k3s_api_source_ranges
-  target_tags   = [local.tag_k3s_server]
-
-  allow {
-    protocol = "tcp"
-    ports    = ["6443"]
-  }
-}
-
-resource "google_compute_firewall" "telemetry" {
-  name          = "${var.name_prefix}-allow-telemetry"
-  network       = google_compute_network.vpc.name
-  direction     = "INGRESS"
-  source_ranges = var.telemetry_source_ranges
-  target_tags   = [local.tag_node]
-
-  allow {
-    protocol = "tcp"
-    ports    = var.telemetry_ports
-  }
-}
-
-# Trafico interno entre nodos de la subred (flannel, kubelet, etc.).
+# Trafico interno entre los recursos de las subredes de la VPC.
 resource "google_compute_firewall" "internal" {
   name          = "${var.name_prefix}-allow-internal"
   network       = google_compute_network.vpc.name
   direction     = "INGRESS"
-  source_ranges = [var.subnet_cidr]
+  source_ranges = [var.public_subnet_cidr, var.private_subnet_cidr]
 
   allow {
     protocol = "tcp"
@@ -82,5 +15,17 @@ resource "google_compute_firewall" "internal" {
   }
   allow {
     protocol = "icmp"
+  }
+}
+
+# Sondas de salud del Load Balancer de Google hacia los pods/nodos.
+resource "google_compute_firewall" "lb_health_checks" {
+  name          = "${var.name_prefix}-allow-lb-health"
+  network       = google_compute_network.vpc.name
+  direction     = "INGRESS"
+  source_ranges = ["130.211.0.0/22", "35.191.0.0/16"]
+
+  allow {
+    protocol = "tcp"
   }
 }

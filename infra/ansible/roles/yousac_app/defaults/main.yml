@@ -1,0 +1,17 @@
+---
+namespace: yousac
+
+# Dominio publico: nip.io resuelve a la IP estatica del Ingress.
+ingress_ip: "{{ lookup('env', 'INGRESS_IP') }}"
+host: "{{ ingress_ip }}.nip.io"
+ingress_ip_name: "{{ lookup('env', 'INGRESS_IP_NAME') }}"
+
+registry: "{{ lookup('env', 'REGISTRY') }}"
+image_tag: "{{ lookup('env', 'IMAGE_TAG') }}"
+
+cloud_sql_instance: "{{ lookup('env', 'CLOUD_SQL_INSTANCE_CONNECTION_NAME') }}"
+gcs_bucket_name: "{{ lookup('env', 'GCS_BUCKET_NAME') }}"
+gcs_project_id: "{{ lookup('env', 'GCS_PROJECT_ID') }}"
+
+# Tiempo maximo de espera de cada Deployment (segundos).
+rollout_timeout: 600

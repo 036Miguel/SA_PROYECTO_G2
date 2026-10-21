@@ -28,7 +28,7 @@ data:
 
   # project:region:instancia de Cloud SQL — no es secreto, es un
   # identificador (la seguridad la da el Secret cloudsql-proxy-key).
-  CLOUD_SQL_INSTANCE_CONNECTION_NAME: "${CLOUD_SQL_INSTANCE_CONNECTION_NAME}"
+  CLOUD_SQL_INSTANCE_CONNECTION_NAME: "{{ cloud_sql_instance }}"
 
   # ---------- Redis (PVC en el propio cluster) ----------
   REDIS_HOST: "redis"
@@ -55,9 +55,9 @@ data:
   COOKIE_REFRESH_MAX_AGE_MS: "604800000"
   COOKIE_SECURE: "true"
   COOKIE_SAMESITE: "strict"
-  CORS_ORIGIN: "https://${HOST}"
-  FRONTEND_BASE_URL: "https://${HOST}"
+  CORS_ORIGIN: "https://{{ host }}"
+  FRONTEND_BASE_URL: "https://{{ host }}"
 
   # ---------- Google Cloud Storage (Material Adjunto) ----------
-  GCS_BUCKET_NAME: "${GCS_BUCKET_NAME}"
-  GCS_PROJECT_ID: "${GCS_PROJECT_ID}"
+  GCS_BUCKET_NAME: "{{ gcs_bucket_name }}"
+  GCS_PROJECT_ID: "{{ gcs_project_id }}"
