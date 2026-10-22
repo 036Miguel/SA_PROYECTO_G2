@@ -9,6 +9,7 @@ import { catalogRouter } from './routes/catalogRoutes';
 import { catalogStaffRouter } from './routes/catalogStaffRoutes';
 import { catalogAdminRouter } from './routes/catalogAdminRoutes';
 import { adminRouter } from './routes/adminRoutes';
+import { federationRouter } from './routes/federationRoutes';
 import { errorHandler } from './middleware/errorHandler';
 
 const app = express();
@@ -47,6 +48,9 @@ app.use('/api/catalog-staff', catalogStaffRouter);
 // Rutas exclusivas de Admin: catalogo academico y usuarios
 app.use('/api/catalog-admin', catalogAdminRouter);
 app.use('/api/admin', adminRouter);
+
+// Federacion (solo lectura, llave compartida): catalogo expuesto al grupo aliado
+app.use('/api/federation/v1', federationRouter);
 
 app.use(errorHandler);
 

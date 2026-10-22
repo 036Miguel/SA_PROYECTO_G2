@@ -1,9 +1,0 @@
----
-# Agentes de observabilidad de la VM de desarrollo (Docker Compose).
-# En la VM de K3s no se instalan: ahi Prometheus ya despliega su propio
-# node-exporter como DaemonSet y ocuparia el mismo puerto 9100.
-node_exporter_package: prometheus-node-exporter
-fluentbit_repo_key_url: https://packages.fluentbit.io/fluentbit.key
-fluentbit_output_dir: /var/log/fluent-bit
-docker_log_max_size: 10m
-docker_log_max_file: "3"
