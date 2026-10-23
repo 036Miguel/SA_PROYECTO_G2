@@ -12,6 +12,7 @@ data:
   PLAYBACK_SERVICE_URL: "playback-service:50052"
   ANALYTICS_SERVICE_URL: "analytics-service:50053"
   CATALOG_SERVICE_URL: "catalog-service:50054"
+  FEDERATION_SERVICE_URL: "http://federation-service:8090"
 
   # ---------- MySQL (via sidecar Cloud SQL Auth Proxy, mismo pod) ----------
   # El proxy escucha en localhost DENTRO del propio pod — nunca se sale a
@@ -61,3 +62,10 @@ data:
   # ---------- Google Cloud Storage (Material Adjunto) ----------
   GCS_BUCKET_NAME: "{{ gcs_bucket_name }}"
   GCS_PROJECT_ID: "{{ gcs_project_id }}"
+
+  # ---------- Federacion con el grupo aliado ----------
+  # URL base de SU API de federacion (no es secreta); la llave va en el Secret
+  # federation-peer-secrets.
+  FEDERATION_PEER_URL: "{{ federation_peer_url }}"
+  FEDERATION_PEER_NAME: "Grupo 10"
+  FEDERATION_PEER_LABEL: "Grabación Externa - Grupo 10"

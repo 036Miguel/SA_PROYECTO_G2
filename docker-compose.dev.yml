@@ -97,6 +97,7 @@ services:
       PLAYBACK_SERVICE_URL: playback-service:50052
       ANALYTICS_SERVICE_URL: analytics-service:50053
       CATALOG_SERVICE_URL: catalog-service:50054
+      FEDERATION_SERVICE_URL: http://federation-service:8090
     # Repositorio de Material Adjunto (Fase 2): los binarios ya no viven
     # en un volumen local, se suben a Google Cloud Storage (ver
     # backend/api-gateway/src/storage/gcsClient.ts). Las credenciales
@@ -107,6 +108,7 @@ services:
       - playback-service
       - analytics-service
       - catalog-service
+      - federation-service
     ports:
       - "${GATEWAY_PORT:-8080}:8080"
     networks:
@@ -197,6 +199,24 @@ services:
         condition: service_healthy
       identity-service:
         condition: service_started
+    networks:
+      - vod-network
+    restart: unless-stopped
+
+  # Integracion con el catalogo del grupo aliado (federacion, solo lectura).
+  # FEDERATION_PEER_URL / FEDERATION_PEER_KEY se leen del .env de la RAIZ
+  # (no versionado). Si faltan, el servicio arranca igual y el buscador
+  # muestra solo las clases locales.
+  federation-service:
+    build:
+      context: .
+      dockerfile: backend/services/federation-service/Dockerfile
+    image: ghcr.io/036miguel/federation-service:${IMAGE_TAG:-latest}
+    container_name: federation-service
+    environment:
+      PORT: "8090"
+      FEDERATION_PEER_URL: ${FEDERATION_PEER_URL:-}
+      FEDERATION_PEER_KEY: ${FEDERATION_PEER_KEY:-}
     networks:
       - vod-network
     restart: unless-stopped

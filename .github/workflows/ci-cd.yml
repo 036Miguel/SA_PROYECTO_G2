@@ -74,6 +74,22 @@ jobs:
           JWT_SECRET: ci-test-secret-no-es-real
           GOOGLE_CLIENT_ID: ci-test-client-id
 
+  test-federation-service:
+    name: Test · federation-service (TypeScript)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/services/federation-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/services/federation-service/package-lock.json
+      - run: npm ci
+      - run: npm test
+
   test-playback-service:
     name: Test · playback-service (Go)
     runs-on: ubuntu-latest
@@ -125,6 +141,7 @@ jobs:
       - test-identity-service
       - test-playback-service
       - test-analytics-service
+      - test-federation-service
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -156,6 +173,9 @@ jobs:
             build-args: ""
           - image: analytics-service
             dockerfile: backend/services/analytics-service/Dockerfile
+            build-args: ""
+          - image: federation-service
+            dockerfile: backend/services/federation-service/Dockerfile
             build-args: ""
     steps:
       - uses: actions/checkout@v4
@@ -314,6 +334,8 @@ jobs:
           GCS_CLIENT_EMAIL: ${{ secrets.GCS_CLIENT_EMAIL }}
           GCS_PRIVATE_KEY: ${{ secrets.GCS_PRIVATE_KEY }}
           FEDERATION_API_KEY: ${{ secrets.FEDERATION_API_KEY }}
+          FEDERATION_PEER_URL: ${{ secrets.FEDERATION_PEER_URL }}
+          FEDERATION_PEER_KEY: ${{ secrets.FEDERATION_PEER_KEY }}
         run: |
           export REGISTRY="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
           ansible-playbook playbooks/site.yml

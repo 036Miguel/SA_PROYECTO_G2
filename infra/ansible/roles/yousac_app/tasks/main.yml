@@ -102,6 +102,19 @@
   when: lookup('env', 'FEDERATION_API_KEY') | length > 0
   no_log: true
 
+- name: Secret federation-peer-secrets (llave del grupo aliado, opcional)
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata: { name: federation-peer-secrets, namespace: "{{ namespace }}" }
+      type: Opaque
+      stringData:
+        FEDERATION_PEER_KEY: "{{ lookup('env', 'FEDERATION_PEER_KEY') }}"
+  when: lookup('env', 'FEDERATION_PEER_KEY') | length > 0
+  no_log: true
+
 - name: Secret ghcr-pull-secret (descarga de imagenes privadas de GHCR)
   kubernetes.core.k8s:
     state: present
@@ -137,6 +150,7 @@
     - 05-catalog-service.yaml.j2
     - 06-playback-service.yaml.j2
     - 07-analytics-service.yaml.j2
+    - 08-federation-service.yaml.j2
     - 08-api-gateway.yaml.j2
     - 09-frontend.yaml.j2
 
