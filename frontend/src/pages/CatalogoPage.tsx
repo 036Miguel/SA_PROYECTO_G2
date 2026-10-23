@@ -4,6 +4,7 @@ import { Search, ChevronLeft, ChevronRight, GraduationCap, Layers } from 'lucide
 import { AppLayout } from '../layout/AppLayout';
 import { catalogApi, CursoCatalogoBody } from '../api/catalogApi';
 import { getVisualStyle } from '../utils/visualStyle';
+import { ResultadosClases } from '../components/ResultadosClases';
 
 export function CatalogoPage() {
     const [busquedaInput, setBusquedaInput] = useState('');
@@ -129,6 +130,8 @@ export function CatalogoPage() {
                     </div>
                 </div>
             )}
+
+            {busqueda.trim().length >= 2 && <ResultadosClases busqueda={busqueda.trim()} />}
         </AppLayout>
     );
 }

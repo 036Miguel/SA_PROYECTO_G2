@@ -39,6 +39,9 @@ export const env = {
   // Sin apiKey la API /api/federation queda deshabilitada (503).
   federation: {
     apiKey: process.env.FEDERATION_API_KEY ?? '',
+    // federation-service: integracion con el catalogo del grupo aliado.
+    serviceUrl: (process.env.FEDERATION_SERVICE_URL ?? 'http://federation-service:8090').replace(/\/+$/, ''),
+    serviceTimeoutMs: Number(process.env.FEDERATION_SERVICE_TIMEOUT_MS ?? 8000),
     originId: process.env.FEDERATION_ORIGIN_ID ?? 'yousac',
     originName: process.env.FEDERATION_ORIGIN_NAME ?? 'YoUSAC - Facultad de Ingeniería USAC',
     originLabel: process.env.FEDERATION_ORIGIN_LABEL ?? 'Grabación Local - Facultad',

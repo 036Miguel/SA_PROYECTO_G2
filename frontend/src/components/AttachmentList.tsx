@@ -33,7 +33,8 @@ return (
                 return (
                     <li key={m.adjuntoId}>
                         <a
-                            href={catalogApi.urlDescargaMaterial(m.adjuntoId)}
+                            href={m.urlExterna ?? catalogApi.urlDescargaMaterial(m.adjuntoId)}
+                            {...(m.urlExterna ? { target: '_blank', rel: 'noreferrer' } : {})}
                             className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-brand-700 hover:bg-brand-100/60"
                         >
                             <Icon className="h-4 w-4 flex-shrink-0" />
@@ -43,10 +44,14 @@ return (
                                     v{m.version}
                                 </span>
                             )}
-                            <span className="text-[11px] text-slate-400">{formatBytes(m.tamanoBytes)}</span>
+                            {m.tamanoBytes > 0 && (
+                                <span className="text-[11px] text-slate-400">{formatBytes(m.tamanoBytes)}</span>
+                            )}
                             <Download className="h-3.5 w-3.5 flex-shrink-0 text-slate-400" />
                         </a>
-                        <p className="pl-8 text-[10px] text-slate-400">{m.contadorDescargas} descargas</p>
+                        {!m.urlExterna && (
+                            <p className="pl-8 text-[10px] text-slate-400">{m.contadorDescargas} descargas</p>
+                        )}
                     </li>
                 );
             })}
