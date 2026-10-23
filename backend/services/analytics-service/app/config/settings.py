@@ -39,11 +39,18 @@ class PlaybackClientConfig:
 
 
 @dataclass(frozen=True)
+class IdentityClientConfig:
+    target: str  # host:puerto del microservicio de Identidad (TypeScript)
+
+
+@dataclass(frozen=True)
 class Settings:
     grpc_port: str
     db: DBConfig
     redis: RedisConfig
     playback: PlaybackClientConfig
+    identity: IdentityClientConfig
+    frontend_base_url: str
 
 
 def load_settings() -> Settings:
@@ -65,4 +72,8 @@ def load_settings() -> Settings:
         playback=PlaybackClientConfig(
             target=os.getenv("PLAYBACK_SERVICE_URL", "playback-service:50052"),
         ),
+        identity=IdentityClientConfig(
+            target=os.getenv("IDENTITY_SERVICE_URL", "identity-service:50051"),
+        ),
+        frontend_base_url=os.getenv("FRONTEND_BASE_URL", "http://localhost:5173"),
     )
