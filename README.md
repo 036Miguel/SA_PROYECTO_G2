@@ -158,6 +158,16 @@ Listado formal, numerado y priorizado de todas las funciones de la plataforma.
 
 ---
 
+## CU10: Cronjobs Automatizados de Mantenimiento y Analítica
+
+| No. RF | Descripción | Actores Involucrados |
+| :--- | :--- | :--- |
+| **RF-063** | El sistema debe purgar automáticamente, de forma periódica, las sesiones vencidas o revocadas de la base de datos de identidad. | Sistema |
+| **RF-064** | El sistema debe recalcular de forma proactiva (sin esperar la petición de un usuario) el ranking de clases y las tendencias, manteniendo el cache de analítica siempre caliente. | Sistema |
+| **RF-065** | El sistema debe enviar periódicamente un correo de repaso a la comunidad, destacando las clases mejor valoradas del catálogo. | Sistema |
+
+---
+
 
 ### Requerimientos NO Funcionales (RNF) 
 Especificación cuantitativa de atributos de calidad. Se presentan los RNF organizados por categorías:
@@ -514,6 +524,33 @@ En esta sección se documentan los casos de uso expandidos, incluyendo diagramas
 | **Excepción 2a (Apunte ajeno)** | Si un usuario intenta leer, modificar o eliminar un apunte que no le pertenece, el sistema deniega la operación sin revelar si el apunte existe, evitando la enumeración de recursos de otros estudiantes. |
 | **Excepción 3a (Apunte demasiado extenso)** | Si el contenido supera el tamaño máximo permitido, el sistema rechaza el guardado antes de persistir e informa el límite, protegiendo la base de datos de registros desproporcionados. |
 | **Excepción 4a (Catálogo no disponible)** | Si el microservicio de catálogo no responde al construir el listado «Mis Apuntes», el sistema presenta igualmente los apuntes con el identificador de la clase, degradando únicamente los nombres legibles y no el acceso a las notas. |
+
+
+---
+---
+
+* CDU-10: Cronjobs Automatizados de Mantenimiento y Analítica
+
+### **Descripción**
+
+| Campo | Descripción |
+| :--- | :--- |
+| **Identificador caso de uso** | **CU10** |
+| **Nombre del caso de uso** | **Cronjobs Automatizados de Mantenimiento y Analítica** |
+| **Actores** | Sistema (Scheduler de Kubernetes), Microservicio de Identidad, Microservicio de Analítica. |
+| **Propósito** | Mantener la plataforma saludable y actualizada sin intervención manual: liberar recursos de sesiones vencidas, evitar que los usuarios paguen el costo de recalcular analítica en caliente, y recordarle periódicamente a la comunidad el contenido mejor valorado del catálogo. |
+| **Visión General** | Tres `CronJob` de Kubernetes, desplegados junto al resto de la plataforma en GKE, reutilizan las mismas imágenes ya publicadas de `identity-service` y `analytics-service` (solo cambia el comando que ejecutan). El de **Purga de Sesiones** (`CU10-1`) corre diariamente contra la base de datos de identidad. El de **Agregación de Tendencias** (`CU10-2`) corre con una frecuencia menor al TTL del cache de Redis, para que el ranking y las tendencias nunca lleguen a expirar sin un valor nuevo ya calculado. El de **Notificación de Repaso** (`CU10-3`) corre semanalmente: calcula el top del ranking global de clases y dispara el envío de correo reutilizando el mismo RPC de aviso general que ya expone el microservicio de Identidad. |
+| **Tipo** | Secundario (soporte y mantenimiento de la plataforma). |
+| **Referencia** | Proyecto Fase 3 — Gobernanza de Infraestructura y Observabilidad Unificada: Cronjobs Automatizados de Mantenimiento y Analítica. |
+| **Curso típico de eventos** | |
+| **Acciones del Sistema** | **Respuesta del Sistema** |
+| 1. El *scheduler* de Kubernetes dispara el `CronJob` de **Purga de Sesiones (`CU10-1`)** según su calendario (diario). | 2. El sistema elimina de la base de datos de identidad toda sesión revocada o cuya fecha de expiración ya pasó, y registra la cantidad de filas eliminadas. |
+| 3. El *scheduler* dispara el `CronJob` de **Agregación de Tendencias (`CU10-2`)** según su calendario (cada pocos minutos). | 4. El sistema recalcula el ranking de clases y las tendencias, y los deja escritos en el cache de Redis con su TTL correspondiente, aunque ningún usuario los haya pedido todavía. |
+| 5. El *scheduler* dispara el `CronJob` de **Notificación de Repaso (`CU10-3`)** según su calendario (semanal). | 6. El sistema obtiene el top de clases del ranking global y solicita al microservicio de Identidad el envío del aviso correspondiente a la comunidad institucional. |
+| **Cursos Alternativos** | |
+| **Excepción 1a (Sin sesiones vencidas)** | Si no hay sesiones que cumplan el criterio de purga, el `CronJob` termina normalmente reportando cero filas eliminadas, sin tratarlo como un error. |
+| **Excepción 2a (Ranking vacío)** | Si el ranking global no tiene clases registradas todavía, el `CronJob` de Notificación de Repaso no envía ningún correo en ese ciclo. |
+| **Excepción 3a (Conexión a la base de datos no disponible)** | Si el *sidecar* del proxy de Cloud SQL no logra establecer conexión, el `Job` de ese ciclo termina en fallo y Kubernetes lo reintenta según su política, sin afectar a los microservicios que siguen activos. |
 
 
 ---
