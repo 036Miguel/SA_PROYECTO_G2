@@ -35,6 +35,9 @@ spec:
             - name: CATALOG_SERVICE_URL
               valueFrom:
                 configMapKeyRef: { name: app-config, key: CATALOG_SERVICE_URL }
+            - name: FEDERATION_SERVICE_URL
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: FEDERATION_SERVICE_URL }
             - name: COOKIE_ACCESS_NAME
               valueFrom:
                 configMapKeyRef: { name: app-config, key: COOKIE_ACCESS_NAME }

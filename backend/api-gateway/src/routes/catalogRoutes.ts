@@ -2,6 +2,17 @@ import { Router, Response } from 'express';
 import { catalogClient } from '../grpc/catalogClient';
 import { identityClient, callGrpc } from '../grpc/identityClient';
 import { requireAuth, AuthenticatedRequest } from '../middleware/authMiddleware';
+import {
+esClaseExterna,
+idEnAliado,
+idSintetico,
+federationGet,
+origenLocal,
+origenExterno,
+detalleExternoComoLocal,
+capitulosExternosComoLocal,
+materialesExternosComoLocal,
+} from '../federation/externalCatalog';
 
 export const catalogRouter = Router();
 
@@ -73,15 +84,84 @@ try {
 }
 });
 
+/**
+ * Buscador UNIFICADO (federacion): clases locales + clases del grupo aliado,
+ * cada una con su origen para etiquetarla en la UI. La pagina N pide la
+ * pagina N de cada fuente. Si una fuente falla, la otra se muestra igual.
+ */
+catalogRouter.get('/buscar', async (req: AuthenticatedRequest, res: Response) => {
+const busqueda = typeof req.query.busqueda === 'string' ? req.query.busqueda : '';
+const pagina = Math.max(1, Math.floor(Number(req.query.pagina) || 1));
+
+const [locales, externas] = await Promise.allSettled([
+    callGrpc<any, any>(catalogClient.listClases.bind(catalogClient), { busqueda, pagina, limite: 10 }),
+    federationGet(`/clases?busqueda=${encodeURIComponent(busqueda)}&pagina=${pagina}`),
+]);
+
+const local = locales.status === 'fulfilled' ? locales.value : null;
+const ext = externas.status === 'fulfilled' && externas.value.status === 200 ? externas.value.body : null;
+if (locales.status === 'rejected') console.error('[api-gateway] /catalog/buscar: fallo el catalogo local:', locales.reason);
+if (externas.status === 'rejected') console.error('[api-gateway] /catalog/buscar: federation-service no responde:', externas.reason);
+
+const itemsLocales = (local?.items ?? []).map((c: any) => ({
+    origen: origenLocal(),
+    claseId: c.claseId,
+    titulo: c.titulo,
+    codigoCurso: c.codigoCurso,
+    nombreCurso: c.nombreCurso,
+    unidad: c.unidad,
+    tema: c.tema,
+    duracionSegundos: c.duracionSegundos,
+    tags: c.tags ?? [],
+}));
+const itemsExternos = (ext?.items ?? []).map((c: any) => ({
+    origen: origenExterno(ext.origen),
+    claseId: idSintetico(c.claseIdExterno),
+    titulo: c.titulo,
+    codigoCurso: c.codigoCurso,
+    nombreCurso: c.nombreCurso,
+    unidad: c.unidad,
+    tema: c.tema,
+    duracionSegundos: c.duracionSegundos,
+    tags: c.tags ?? [],
+}));
+
+return res.status(200).json({
+    items: [...itemsLocales, ...itemsExternos],
+    pagina,
+    total: (local?.total ?? 0) + (ext?.total ?? 0),
+    totalPaginas: Math.max(local?.totalPaginas ?? 0, ext?.totalPaginas ?? 0),
+    fuentes: {
+    local: { disponible: Boolean(local), total: local?.total ?? 0 },
+    externa: {
+        disponible: Boolean(ext?.disponible),
+        total: ext?.total ?? 0,
+        nombre: ext?.origen?.nombre ?? 'Grupo aliado',
+        etiqueta: ext?.origen?.etiqueta ?? 'Grabación Externa',
+    },
+    },
+});
+});
+
 catalogRouter.get('/clases/:claseId', async (req: AuthenticatedRequest, res: Response) => {
 try {
+    // Clase del grupo aliado (federacion): mismo contrato de respuesta que una local.
+    if (esClaseExterna(req.params.claseId)) {
+    const ext = await federationGet(`/clases/${idEnAliado(req.params.claseId)}`);
+    if (ext.status === 404) return res.status(404).json({ success: false, message: 'Clase no encontrada.' });
+    if (ext.status !== 200) {
+        return res.status(502).json({ success: false, message: 'El catálogo del grupo aliado no está disponible.' });
+    }
+    return res.status(200).json(detalleExternoComoLocal(ext.body));
+    }
+
     const response = await callGrpc<any, any>(catalogClient.getClaseDetalle.bind(catalogClient), {
     claseId: req.params.claseId,
     });
     if (!response.found) {
     return res.status(404).json({ success: false, message: 'Clase no encontrada.' });
     }
-    return res.status(200).json(response);
+    return res.status(200).json({ ...response, origen: origenLocal() });
 } catch (err) {
     console.error('[api-gateway] Error en GET /catalog/clases/:claseId:', err);
     return res.status(502).json({ success: false, message: 'Servicio de catálogo no disponible.' });
@@ -157,6 +237,11 @@ try {
 
 catalogRouter.get('/clases/:claseId/capitulos', async (req: AuthenticatedRequest, res: Response) => {
 try {
+    if (esClaseExterna(req.params.claseId)) {
+    const ext = await federationGet(`/clases/${idEnAliado(req.params.claseId)}`);
+    if (ext.status !== 200) return res.status(200).json({ items: [] });
+    return res.status(200).json({ items: capitulosExternosComoLocal(req.params.claseId, ext.body) });
+    }
     const response = await callGrpc<any, { items: any[] }>(catalogClient.listarCapitulos.bind(catalogClient), {
     claseId: req.params.claseId,
     });
@@ -171,6 +256,11 @@ try {
 
 catalogRouter.get('/clases/:claseId/materiales', async (req: AuthenticatedRequest, res: Response) => {
 try {
+    if (esClaseExterna(req.params.claseId)) {
+    const ext = await federationGet(`/clases/${idEnAliado(req.params.claseId)}`);
+    if (ext.status !== 200) return res.status(200).json({ items: [] });
+    return res.status(200).json({ items: materialesExternosComoLocal(req.params.claseId, ext.body) });
+    }
     const response = await callGrpc<any, { items: any[] }>(
     catalogClient.listarMaterialesAdjuntos.bind(catalogClient),
     { claseId: req.params.claseId }
