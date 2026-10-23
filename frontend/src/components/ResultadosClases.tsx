@@ -7,6 +7,8 @@ import { OrigenBadge } from './OrigenBadge';
 
 interface ResultadosClasesProps {
     busqueda: string;
+    /** 'externa': solo grabaciones de grupos aliados (catalogo sin texto de busqueda). */
+    fuente?: 'externa';
 }
 
 /**
@@ -14,7 +16,7 @@ interface ResultadosClasesProps {
  * y del grupo federado, cada una con su etiqueta de origen. Se muestra solo
  * cuando hay un texto de busqueda.
  */
-export function ResultadosClases({ busqueda }: ResultadosClasesProps) {
+export function ResultadosClases({ busqueda, fuente }: ResultadosClasesProps) {
     const [pagina, setPagina] = useState(1);
     const [data, setData] = useState<BusquedaUnificadaResponseBody | null>(null);
     const [loading, setLoading] = useState(true);
@@ -26,7 +28,7 @@ export function ResultadosClases({ busqueda }: ResultadosClasesProps) {
     useEffect(() => {
         let cancelado = false;
         setLoading(true);
-        catalogApi.buscarUnificado({ busqueda, pagina }).then((res) => {
+        catalogApi.buscarUnificado({ busqueda, pagina, fuente }).then((res) => {
             if (cancelado) return;
             setData(res.ok ? res.data : null);
             setLoading(false);
@@ -34,26 +36,36 @@ export function ResultadosClases({ busqueda }: ResultadosClasesProps) {
         return () => {
             cancelado = true;
         };
-    }, [busqueda, pagina]);
+    }, [busqueda, pagina, fuente]);
 
     const externaCaida = data && !data.fuentes.externa.disponible;
 
     return (
         <section className="mt-8">
-            <h3 className="text-lg font-bold text-brand-950">Clases que coinciden con "{busqueda}"</h3>
+            <h3 className="text-lg font-bold text-brand-950">
+                {fuente === 'externa' ? 'Grabaciones de grupos aliados' : `Clases que coinciden con "${busqueda}"`}
+            </h3>
             <p className="mt-1 text-sm text-slate-500">
-                Incluye grabaciones de la Facultad y de grupos aliados (federación). Cada resultado indica su origen.
+                {fuente === 'externa'
+                    ? 'Clases publicadas por otros grupos (federación). Se reproducen aquí y tus notas se guardan en YoUSAC.'
+                    : 'Incluye grabaciones de la Facultad y de grupos aliados (federación). Cada resultado indica su origen.'}
             </p>
 
             {loading && <p className="mt-3 text-sm text-slate-400">Buscando clases…</p>}
 
-            {externaCaida && !loading && (
+            {fuente !== 'externa' && externaCaida && !loading && (
                 <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-100">
                     El catálogo del grupo aliado no está disponible ahora; se muestran solo las clases locales.
                 </p>
             )}
 
-            {data && !loading && data.items.length === 0 && (
+            {fuente === 'externa' && externaCaida && !loading && (
+                <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-100">
+                    El catálogo del grupo aliado no está disponible o no está configurado en este entorno.
+                </p>
+            )}
+
+            {data && !loading && data.items.length === 0 && !externaCaida && (
                 <p className="mt-3 rounded-xl2 bg-white p-5 text-center text-sm text-slate-400 shadow-sm ring-1 ring-slate-100">
                     No se encontraron clases.
                 </p>

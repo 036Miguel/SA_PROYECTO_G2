@@ -92,15 +92,19 @@ try {
 catalogRouter.get('/buscar', async (req: AuthenticatedRequest, res: Response) => {
 const busqueda = typeof req.query.busqueda === 'string' ? req.query.busqueda : '';
 const pagina = Math.max(1, Math.floor(Number(req.query.pagina) || 1));
+// fuente=externa: solo grabaciones de grupos aliados (seccion del catalogo sin busqueda).
+const soloExternas = req.query.fuente === 'externa';
 
 const [locales, externas] = await Promise.allSettled([
-    callGrpc<any, any>(catalogClient.listClases.bind(catalogClient), { busqueda, pagina, limite: 10 }),
+    soloExternas
+    ? Promise.resolve(null)
+    : callGrpc<any, any>(catalogClient.listClases.bind(catalogClient), { busqueda, pagina, limite: 10 }),
     federationGet(`/clases?busqueda=${encodeURIComponent(busqueda)}&pagina=${pagina}`),
 ]);
 
 const local = locales.status === 'fulfilled' ? locales.value : null;
 const ext = externas.status === 'fulfilled' && externas.value.status === 200 ? externas.value.body : null;
-if (locales.status === 'rejected') console.error('[api-gateway] /catalog/buscar: fallo el catalogo local:', locales.reason);
+if (!soloExternas && locales.status === 'rejected') console.error('[api-gateway] /catalog/buscar: fallo el catalogo local:', locales.reason);
 if (externas.status === 'rejected') console.error('[api-gateway] /catalog/buscar: federation-service no responde:', externas.reason);
 
 const itemsLocales = (local?.items ?? []).map((c: any) => ({
