@@ -163,12 +163,16 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       PLAYBACK_SERVICE_URL: playback-service:50052
+      IDENTITY_SERVICE_URL: identity-service:50051
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5173}
     depends_on:
       mysql-db:
         condition: service_healthy
       redis:
         condition: service_healthy
       playback-service:
+        condition: service_started
+      identity-service:
         condition: service_started
     networks:
       - vod-network
