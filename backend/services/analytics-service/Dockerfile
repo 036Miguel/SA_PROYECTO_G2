@@ -19,7 +19,7 @@ RUN python -m grpc_tools.protoc \
     --python_out=app/pb \
     --grpc_python_out=app/pb \
     --pyi_out=app/pb \
-    /app/proto/analytics.proto /app/proto/playback.proto
+    /app/proto/analytics.proto /app/proto/playback.proto /app/proto/identity.proto
 
 EXPOSE 50053
 CMD ["python", "-m", "app.main"]

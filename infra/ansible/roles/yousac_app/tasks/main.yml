@@ -140,6 +140,12 @@
     - 08-api-gateway.yaml.j2
     - 09-frontend.yaml.j2
 
+# ---------- Cronjobs de mantenimiento y analitica (Proyecto Fase 3) ----------
+- name: Desplegar Cronjobs (purga de sesiones, agregacion de tendencias, repaso)
+  kubernetes.core.k8s:
+    state: present
+    template: 11-cronjobs.yaml.j2
+
 # ---------- Ingress + HTTPS ----------
 - name: Ingress, ManagedCertificate y redireccion HTTP->HTTPS
   kubernetes.core.k8s:
