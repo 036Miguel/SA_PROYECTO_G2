@@ -13,5 +13,8 @@ cloud_sql_instance: "{{ lookup('env', 'CLOUD_SQL_INSTANCE_CONNECTION_NAME') }}"
 gcs_bucket_name: "{{ lookup('env', 'GCS_BUCKET_NAME') }}"
 gcs_project_id: "{{ lookup('env', 'GCS_PROJECT_ID') }}"
 
+# Federacion: API del grupo aliado (la URL es config; la llave es secreto).
+federation_peer_url: "{{ lookup('env', 'FEDERATION_PEER_URL') }}"
+
 # Tiempo maximo de espera de cada Deployment (segundos).
 rollout_timeout: 600

@@ -35,6 +35,8 @@ URL final: `https://<IP_DEL_INGRESS>.nip.io` (la IP aparece en el resumen del jo
 
 **Aplicación**: `CLOUD_SQL_INSTANCE_CONNECTION_NAME`, `CLOUDSQL_PROXY_KEY`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `SMTP_USER`, `SMTP_PASSWORD`, `GCS_BUCKET_NAME`, `GCS_PROJECT_ID`, `GCS_CLIENT_EMAIL`, `GCS_PRIVATE_KEY`, `FEDERATION_API_KEY`.
 
+**Federación (consumir el catálogo del Grupo 10)**: `FEDERATION_PEER_URL` (`https://api.34.49.74.134.nip.io/federation/v1`, sin barra final) y `FEDERATION_PEER_KEY` (la llave que ellos te dieron). Son opcionales: sin ellos el buscador muestra solo las clases locales.
+
 Ya no se usan `VM_SSH_KEY` ni `LETSENCRYPT_EMAIL` en este repo (puedes borrarlos de aquí).
 
 Permiso nuevo para `github-deployer`:
