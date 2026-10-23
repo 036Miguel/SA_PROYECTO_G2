@@ -7,6 +7,7 @@ import { analyticsApi } from '../api/analyticsApi';
 import { useHistorialReciente } from '../hooks/useHistorialReciente';
 import { formatDurationShort } from '../utils/format';
 import { getVisualStyle } from '../utils/visualStyle';
+import { TalleresAcademix } from '../components/academix/TalleresAcademix';
 
 interface GrupoUnidad {
     unidad: string;
@@ -108,6 +109,8 @@ export function CursoDetailPage() {
                             <span>{clases.length} clase{clases.length !== 1 ? 's' : ''} en {grupos.length} unidad{grupos.length !== 1 ? 'es' : ''}</span>
                         </div>
                     </div>
+
+                    <TalleresAcademix cursoCodigo={curso.codigoCurso} />
 
                     {grupos.length === 0 && (
                         <p className="mt-6 rounded-xl2 bg-white p-6 text-center text-sm text-slate-400 shadow-sm ring-1 ring-slate-100">
