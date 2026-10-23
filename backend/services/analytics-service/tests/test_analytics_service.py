@@ -66,10 +66,10 @@ class FakeValoracionRepository(ValoracionRepository):
 
 class FakeRecomendacionRepository(RecomendacionRepository):
     def __init__(self):
-        self.guardados: list[tuple[int, int, float]] = []
+        self.guardados: list[tuple[int, int, float, str]] = []
 
-    def guardar(self, usuario_id: int, clase_id: int, score: float) -> None:
-        self.guardados.append((usuario_id, clase_id, score))
+    def guardar(self, usuario_id: int, clase_id: int, score: float, algoritmo: str) -> None:
+        self.guardados.append((usuario_id, clase_id, score, algoritmo))
 
 
 class FakeCache:
@@ -225,7 +225,7 @@ class TestObtenerTendencias:
 
 
 class TestObtenerRecomendaciones:
-    def test_excluye_clases_ya_vistas_y_normaliza_el_score_sobre_el_maximo(self):
+    def test_excluye_clases_ya_vistas_y_combina_popularidad_con_valoracion(self):
         ranking = [
             RankingItem(clase_id=1, vistas_totales=100, promedio_valoracion=4.5),
             RankingItem(clase_id=2, vistas_totales=80, promedio_valoracion=4.0),  # ya vista
@@ -241,21 +241,43 @@ class TestObtenerRecomendaciones:
 
         recomendaciones = service.obtener_recomendaciones(usuario_id=7, limite=2)
 
+        # clase 1: vistas 100/100=1.0 * 0.6 + valoracion 4.5/5=0.9 * 0.4 -> 96.0
+        # clase 3: vistas 60/100=0.6  * 0.6 + valoracion 3.5/5=0.7 * 0.4 -> 64.0
         assert recomendaciones == [
-            RecomendacionItem(clase_id=1, score=100.0),
-            RecomendacionItem(clase_id=3, score=60.0),
+            RecomendacionItem(clase_id=1, score=96.0),
+            RecomendacionItem(clase_id=3, score=64.0),
         ]
-        assert recomendacion_repo.guardados == [(7, 1, 100.0), (7, 3, 60.0)]
+        assert recomendacion_repo.guardados == [
+            (7, 1, 96.0, "popularidad_valoracion_v2"),
+            (7, 3, 64.0, "popularidad_valoracion_v2"),
+        ]
 
-    def test_pide_al_ranking_suficientes_candidatos_para_compensar_las_ya_vistas(self):
-        metrica_repo = FakeMetricaRepository(ranking=[RankingItem(i, i, 0) for i in range(1, 20)])
+    def test_una_clase_muy_vista_pero_mal_calificada_puede_perder_contra_una_mejor_valorada(self):
+        ranking = [
+            RankingItem(clase_id=1, vistas_totales=100, promedio_valoracion=1.0),  # muy vista, mal calificada
+            RankingItem(clase_id=2, vistas_totales=60, promedio_valoracion=5.0),  # menos vista, calificacion perfecta
+        ]
+        metrica_repo = FakeMetricaRepository(ranking=ranking)
+        service = crear_service(metrica_repo=metrica_repo)
+
+        recomendaciones = service.obtener_recomendaciones(usuario_id=1, limite=2)
+
+        # clase 1: 1.0*0.6 + 0.2*0.4 = 0.68 -> 68.0
+        # clase 2: 0.6*0.6 + 1.0*0.4 = 0.76 -> 76.0 (gana pese a tener menos vistas)
+        assert recomendaciones == [
+            RecomendacionItem(clase_id=2, score=76.0),
+            RecomendacionItem(clase_id=1, score=68.0),
+        ]
+
+    def test_pide_al_ranking_un_grupo_mas_grande_para_poder_reordenar_por_valoracion(self):
+        metrica_repo = FakeMetricaRepository(ranking=[RankingItem(i, i, 0) for i in range(1, 30)])
         playback_client = FakePlaybackClient(vistas={1, 2, 3})
         service = crear_service(metrica_repo=metrica_repo, playback_client=playback_client)
 
         service.obtener_recomendaciones(usuario_id=1, limite=5)
 
-        # limite(5) + len(vistas)(3) = 8, para no quedarse corto tras filtrar las vistas.
-        assert metrica_repo.limites_pedidos == [8]
+        # (limite(5) * POOL_MULTIPLICADOR(5)) + len(vistas)(3) = 28.
+        assert metrica_repo.limites_pedidos == [28]
 
     def test_no_recomienda_nada_si_todo_el_ranking_ya_fue_visto(self):
         ranking = [RankingItem(1, 10, 0), RankingItem(2, 5, 0)]
