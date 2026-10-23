@@ -46,7 +46,38 @@ creditos: number;
 items: ClaseResumenBody[];
 }
 
+/** Origen de una clase: local (Facultad) o externa (grupo aliado federado). */
+export interface OrigenBody {
+tipo: 'LOCAL' | 'EXTERNA';
+etiqueta: string;
+nombre: string;
+}
+
+export interface ResultadoBusquedaBody {
+origen: OrigenBody;
+claseId: string;
+titulo: string;
+codigoCurso: string;
+nombreCurso: string;
+unidad: string;
+tema: string;
+duracionSegundos: number;
+tags: string[];
+}
+
+export interface BusquedaUnificadaResponseBody {
+items: ResultadoBusquedaBody[];
+pagina: number;
+total: number;
+totalPaginas: number;
+fuentes: {
+    local: { disponible: boolean; total: number };
+    externa: { disponible: boolean; total: number; nombre: string; etiqueta: string };
+};
+}
+
 export interface ClaseDetalleResponseBody {
+origen?: OrigenBody;
 found: boolean;
 resumen: ClaseResumenBody;
 fechaImpartida: string;
@@ -119,6 +150,8 @@ version: number;
 subidoPor: string;
 fechaSubida: string;
 contadorDescargas: number;
+/** Solo en material de clases externas: URL directa al archivo en el almacenamiento del aliado. */
+urlExterna?: string;
 }
 
 export const catalogApi = {
@@ -133,6 +166,14 @@ listClases: (params: ListClasesParams = {}) => {
     if (params.pagina) query.set('pagina', String(params.pagina));
     if (params.limite) query.set('limite', String(params.limite));
     return apiFetch<ListClasesResponseBody>(`/api/catalog/clases?${query.toString()}`, { method: 'GET' });
+},
+
+/** Buscador unificado: clases locales + clases del grupo federado, con su origen. */
+buscarUnificado: (params: { busqueda?: string; pagina?: number } = {}) => {
+    const query = new URLSearchParams();
+    if (params.busqueda) query.set('busqueda', params.busqueda);
+    if (params.pagina) query.set('pagina', String(params.pagina));
+    return apiFetch<BusquedaUnificadaResponseBody>(`/api/catalog/buscar?${query.toString()}`, { method: 'GET' });
 },
 
 getClaseDetalle: (claseId: number) =>

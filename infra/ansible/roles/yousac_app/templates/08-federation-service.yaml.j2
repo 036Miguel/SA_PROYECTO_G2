@@ -1,0 +1,77 @@
+# Servicio de integracion con el catalogo del grupo aliado (federacion).
+# Solo ClusterIP: lo consume el api-gateway; no tiene Ingress.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: federation-service
+  namespace: {{ namespace }}
+  labels:
+    app: federation-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: federation-service
+  template:
+    metadata:
+      labels:
+        app: federation-service
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      containers:
+        - name: federation-service
+          image: {{ registry }}/federation-service:{{ image_tag }}
+          ports:
+            - containerPort: 8090
+          env:
+            - name: PORT
+              value: "8090"
+            - name: FEDERATION_PEER_URL
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: FEDERATION_PEER_URL }
+            - name: FEDERATION_PEER_NAME
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: FEDERATION_PEER_NAME }
+            - name: FEDERATION_PEER_LABEL
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: FEDERATION_PEER_LABEL }
+            # La llave del aliado vive solo en este Secret (optional: sin ella el
+            # servicio arranca y el buscador muestra solo las clases locales).
+            - name: FEDERATION_PEER_KEY
+              valueFrom:
+                secretKeyRef: { name: federation-peer-secrets, key: FEDERATION_PEER_KEY, optional: true }
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8090
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8090
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: federation-service
+  namespace: {{ namespace }}
+spec:
+  type: ClusterIP
+  selector:
+    app: federation-service
+  ports:
+    - port: 8090
+      targetPort: 8090

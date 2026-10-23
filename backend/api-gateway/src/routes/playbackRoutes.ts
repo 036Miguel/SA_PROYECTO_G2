@@ -4,6 +4,7 @@ import { analyticsClient } from '../grpc/analyticsClient';
 import { catalogClient } from '../grpc/catalogClient';
 import { callGrpc, identityClient } from '../grpc/identityClient';
 import { requireAuth, requireRole, AuthenticatedRequest } from '../middleware/authMiddleware';
+import { esClaseExterna, idEnAliado, federationGet } from '../federation/externalCatalog';
 
 export const playbackRouter = Router();
 
@@ -166,6 +167,11 @@ items: { apunteId: string; claseId: string; extracto: string; fechaActualizacion
 
 async function resolverDuracionClase(claseId: string): Promise<number> {
 try {
+    // Clase del grupo aliado: la duracion sale de su catalogo (via federation-service).
+    if (esClaseExterna(claseId)) {
+    const ext = await federationGet<{ duracionSegundos?: number }>(`/clases/${idEnAliado(claseId)}`);
+    return ext.status === 200 ? (ext.body.duracionSegundos ?? 0) : 0;
+    }
     const detalle = await callGrpc<any, { found: boolean; resumen?: { duracionSegundos: number } }>(
     catalogClient.getClaseDetalle.bind(catalogClient),
     { claseId }

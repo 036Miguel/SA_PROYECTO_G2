@@ -66,3 +66,11 @@ Prueba:
 ```bash
 curl -H "X-Federation-Key: <llave>" "https://<IP_INGRESS>.nip.io/api/federation/v1/clases?pagina=1"
 ```
+
+## Consumo del catálogo del Grupo 10 (lado YoUSAC)
+
+- **`federation-service`** (interno, ClusterIP) es el único componente que habla con el aliado. Usa timeout de 5 s y caché de 60 s; si el aliado cae, el buscador sigue mostrando las clases locales.
+- **Buscador unificado:** `GET /api/catalog/buscar?busqueda=&pagina=` devuelve clases locales y externas, cada una con su `origen` (`Grabación Local - Facultad` / `Grabación Externa - Grupo 10`). La etiqueta se define en YoUSAC, no se toma de la respuesta del aliado.
+- **Reproducción híbrida:** una clase externa recibe el id numérico `1.000.000.000 + id del aliado`. Con ese id, apuntes en Markdown, marcadores, avance y foro se guardan en YoUSAC como en cualquier clase local. El video se reproduce con el mismo reproductor de YouTube; los marcadores y el material salen del detalle del aliado.
+- **Limitaciones:** solo se muestran clases con video de YouTube; el material del aliado se descarga directo de su almacenamiento.
+- **Secretos en GitHub:** `FEDERATION_PEER_URL` y `FEDERATION_PEER_KEY`.
