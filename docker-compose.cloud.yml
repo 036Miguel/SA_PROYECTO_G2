@@ -184,6 +184,7 @@ services:
       PLAYBACK_SERVICE_URL: playback-service:50052
       ANALYTICS_SERVICE_URL: analytics-service:50053
       CATALOG_SERVICE_URL: catalog-service:50054
+      ACADEMIX_SERVICE_URL: academix-service:50055
       # El dominio real del FRONTEND (Cloud Storage + LB) — con
       # dominios distintos, CORS_ORIGIN debe ser exacto o el navegador
       # rechaza las respuestas.
@@ -200,6 +201,7 @@ services:
       - playback-service
       - analytics-service
       - catalog-service
+      - academix-service
     networks:
       - vod-network
     restart: unless-stopped

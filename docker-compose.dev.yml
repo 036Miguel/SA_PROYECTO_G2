@@ -98,6 +98,7 @@ services:
       ANALYTICS_SERVICE_URL: analytics-service:50053
       CATALOG_SERVICE_URL: catalog-service:50054
       FEDERATION_SERVICE_URL: http://federation-service:8090
+      ACADEMIX_SERVICE_URL: academix-service:50055
     # Repositorio de Material Adjunto (Fase 2): los binarios ya no viven
     # en un volumen local, se suben a Google Cloud Storage (ver
     # backend/api-gateway/src/storage/gcsClient.ts). Las credenciales
@@ -109,6 +110,7 @@ services:
       - analytics-service
       - catalog-service
       - federation-service
+      - academix-service
     ports:
       - "${GATEWAY_PORT:-8080}:8080"
     networks:

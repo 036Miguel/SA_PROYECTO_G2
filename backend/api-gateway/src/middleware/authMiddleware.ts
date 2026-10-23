@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { identityClient, callGrpc } from '../grpc/identityClient';
 import { env } from '../config/env';
+import { logger } from '../logging/logger';
 
 export interface AuthenticatedRequest extends Request {
   usuarioId?: string;
@@ -12,6 +13,30 @@ interface ValidateTokenGrpcResponse {
   usuarioId: string;
   roles: string[];
   message: string;
+}
+
+type MotivoDenegacion = 'missing_session' | 'invalid_session' | 'forbidden_role';
+
+/**
+ * Evento access_denied del contrato de log (design §8.3). Solo agrega el
+ * log: el status y el cuerpo de la respuesta no cambian. Nunca incluye el
+ * token ni la cookie.
+ */
+function logAccessDenied(req: AuthenticatedRequest, motivo: MotivoDenegacion) {
+  logger.warn(
+    {
+      'event.category': 'authorization',
+      'event.action': 'access_denied',
+      'event.outcome': 'failure',
+      'event.reason': motivo,
+      correlation_id: req.correlationId,
+      'source.ip': req.ip,
+      'http.method': req.method,
+      'http.path': (req.originalUrl ?? req.url ?? '').split('?')[0],
+      ...(req.usuarioId ? { 'user.id': String(req.usuarioId) } : {}),
+    },
+    'Access denied'
+  );
 }
 
 /**
@@ -27,6 +52,7 @@ export async function requireAuth(
   const token = req.cookies?.[env.cookie.accessName];
 
   if (!token) {
+    logAccessDenied(req, 'missing_session');
     return res.status(401).json({ success: false, message: 'No hay sesion activa.' });
   }
 
@@ -37,6 +63,7 @@ export async function requireAuth(
     );
 
     if (!result.valid) {
+      logAccessDenied(req, 'invalid_session');
       return res.status(401).json({ success: false, message: result.message });
     }
 
@@ -54,6 +81,7 @@ export function requireRole(...rolesPermitidos: string[]) {
   return (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     const tieneAcceso = (req.roles ?? []).some((r) => rolesPermitidos.includes(r));
     if (!tieneAcceso) {
+      logAccessDenied(req, 'forbidden_role');
       return res.status(403).json({ success: false, message: 'No tienes permisos para este recurso.' });
     }
     return next();
