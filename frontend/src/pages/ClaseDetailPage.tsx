@@ -15,6 +15,7 @@ import { NotesEditor } from '../components/NotesEditor';
 import { ForoDudas } from '../components/ForoDudas';
 import { ForoTimeline } from '../components/ForoTimeline';
 import { useForoDudas } from '../hooks/useForoDudas';
+import { OrigenBadge } from '../components/OrigenBadge';
 import { PlaylistClaseCard } from '../components/playlists/PlaylistClaseCard';
 
 const AUTOSAVE_INTERVAL_MS = 15_000;
@@ -161,6 +162,7 @@ export function ClaseDetailPage() {
     }
 
     const { icon: Icon, gradient } = getVisualStyle(detalle.resumen.claseId);
+    const esExterna = detalle.origen?.tipo === 'EXTERNA';
 
     return (
         <AppLayout title={detalle.resumen.titulo}>
@@ -196,6 +198,7 @@ export function ClaseDetailPage() {
 
                         <div className="p-5">
                             <div className="mb-2 flex flex-wrap gap-1.5">
+                                {detalle.origen && <OrigenBadge origen={detalle.origen} />}
                                 <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-[11px] font-bold text-brand-700">
                                     {detalle.resumen.codigoCurso}
                                 </span>
@@ -226,7 +229,7 @@ export function ClaseDetailPage() {
                                 {valoracionMsg && <span className="ml-2 text-xs text-brand-600">{valoracionMsg}</span>}
                             </div>
 
-                            {esEstudiante && (
+                            {esEstudiante && !esExterna && (
                                 <div className="mt-4 flex items-center gap-3 border-t border-slate-100 pt-4">
                                     <button
                                         onClick={handleInscribirme}
@@ -289,10 +292,17 @@ export function ClaseDetailPage() {
                     )}
 
                     <div className="rounded-xl2 bg-brand-100/50 p-4 text-xs text-slate-500">
-                        <p>
-                            Esta clase pertenece a la sección <strong>{detalle.resumen.codigoCurso}</strong> de{' '}
-                            {detalle.escuela}.
-                        </p>
+                        {esExterna ? (
+                            <p>
+                                Esta clase es una <strong>grabación externa</strong> publicada por {detalle.origen?.nombre}. Tus
+                                apuntes, marcadores y avance se guardan en YoUSAC.
+                            </p>
+                        ) : (
+                            <p>
+                                Esta clase pertenece a la sección <strong>{detalle.resumen.codigoCurso}</strong> de{' '}
+                                {detalle.escuela}.
+                            </p>
+                        )}
                     </div>
                 </div>
             </div>

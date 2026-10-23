@@ -18,6 +18,12 @@ TENDENCIAS_CACHE_KEY = "analytics:tendencias"
 VISTAS_SEMANA_CACHE_KEY = "analytics:vistas_por_semana"
 TENDENCIAS_CLASES_CACHE_KEY = "analytics:tendencias_clases"
 
+ALGORITMO_RECOMENDACION = "popularidad_valoracion_v2"
+PESO_POPULARIDAD = 0.6
+PESO_VALORACION = 0.4
+VALORACION_MAXIMA = 5.0
+POOL_MULTIPLICADOR = 5
+
 
 class AnalyticsService:
     def __init__(
@@ -65,19 +71,40 @@ class AnalyticsService:
         return items, False
 
     def obtener_recomendaciones(self, usuario_id: int, limite: int) -> list[RecomendacionItem]:
+        """v2: combina popularidad (vistas_totales) con la calidad percibida por
+        la comunidad (promedio_valoracion) en vez de ordenar solo por popularidad.
+        Es un filtrado colaborativo simplificado: la "comunidad" son todos los
+        estudiantes que vieron y calificaron cada clase, no el usuario individual.
+        """
         vistas = self._playback_client.obtener_clases_vistas(usuario_id)
 
-        ranking = self._metrica_repo.obtener_ranking(limite=limite + len(vistas))
-        candidatos = [item for item in ranking if item.clase_id not in vistas][:limite]
+        # El ranking viene ordenado solo por popularidad. Se pide un grupo varias
+        # veces mas grande que `limite` para darle margen a una clase menos vista
+        # pero mejor valorada de competir una vez aplicado el peso de valoracion,
+        # en vez de quedar descartada antes de poder reordenar.
+        pool = self._metrica_repo.obtener_ranking(limite=(limite * POOL_MULTIPLICADOR) + len(vistas))
+        candidatos = [item for item in pool if item.clase_id not in vistas]
 
         max_vistas = max((c.vistas_totales for c in candidatos), default=1) or 1
-        recomendaciones = [
-            RecomendacionItem(clase_id=c.clase_id, score=round((c.vistas_totales / max_vistas) * 100, 2))
+        puntuados = [
+            RecomendacionItem(
+                clase_id=c.clase_id,
+                score=round(
+                    (
+                        (c.vistas_totales / max_vistas) * PESO_POPULARIDAD
+                        + (c.promedio_valoracion / VALORACION_MAXIMA) * PESO_VALORACION
+                    )
+                    * 100,
+                    2,
+                ),
+            )
             for c in candidatos
         ]
+        puntuados.sort(key=lambda r: r.score, reverse=True)
+        recomendaciones = puntuados[:limite]
 
         for rec in recomendaciones:
-            self._recomendacion_repo.guardar(usuario_id, rec.clase_id, rec.score)
+            self._recomendacion_repo.guardar(usuario_id, rec.clase_id, rec.score, ALGORITMO_RECOMENDACION)
 
         return recomendaciones
 
