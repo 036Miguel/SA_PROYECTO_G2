@@ -2,12 +2,25 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
+function enteroNoNegativo(valor: string | undefined, porDefecto: number): number {
+  const n = Number(valor);
+  return valor !== undefined && valor !== '' && Number.isInteger(n) && n >= 0 ? n : porDefecto;
+}
+
 export const env = {
   port: Number(process.env.PORT ?? 8080),
   identityServiceUrl: process.env.IDENTITY_SERVICE_URL ?? 'identity-service:50051',
   playbackServiceUrl: process.env.PLAYBACK_SERVICE_URL ?? 'playback-service:50052',
   analyticsServiceUrl: process.env.ANALYTICS_SERVICE_URL ?? 'analytics-service:50053',
   catalogServiceUrl: process.env.CATALOG_SERVICE_URL ?? 'catalog-service:50054',
+  // Integracion con Academix (Fase 3): talleres, reservas y certificados.
+  academixServiceUrl: process.env.ACADEMIX_SERVICE_URL ?? 'academix-service:50055',
+  // Saltos de proxy confiables para req.ip (D13). En GKE el Ingress es 1
+  // salto; sin esto los logs registran la IP del balanceador.
+  trustProxyHops: enteroNoNegativo(process.env.TRUST_PROXY_HOPS, 1),
+  // Contrato de log (ELK): service.environment y nivel minimo.
+  serviceEnv: process.env.SERVICE_ENV ?? 'dev',
+  logLevel: process.env.LOG_LEVEL ?? 'info',
   cookie: {
     accessName: process.env.COOKIE_ACCESS_NAME ?? 'session_token',
     accessMaxAgeMs: Number(process.env.COOKIE_ACCESS_MAX_AGE_MS ?? 15 * 60 * 1000), // 15 min

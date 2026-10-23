@@ -19,6 +19,7 @@ import { AdminClasesPage } from './pages/admin/AdminClasesPage';
 import { PlaylistsPage } from './pages/PlaylistsPage';
 import { PlaylistDetailPage } from './pages/PlaylistDetailPage';
 import { PlaylistPublicaPage } from './pages/PlaylistPublicaPage';
+import { MisReservasAcademixPage } from './pages/MisReservasAcademixPage';
 
 function ClaseDetailPorId() {
   const { claseId } = useParams<{ claseId: string }>();
@@ -41,6 +42,7 @@ export function App() {
           <Route path="/asignaciones" element={<ProtectedRoute><AsignacionesPage /></ProtectedRoute>} />
           <Route path="/analitica" element={<ProtectedRoute><AnaliticaPage /></ProtectedRoute>} />
           <Route path="/cuenta" element={<ProtectedRoute><CuentaPage /></ProtectedRoute>} />
+          <Route path="/academix/reservas" element={<ProtectedRoute><MisReservasAcademixPage /></ProtectedRoute>} />
 
           <Route path="/playlists" element={<ProtectedRoute><PlaylistsPage /></ProtectedRoute>} />
           <Route path="/playlists/:playlistId" element={<ProtectedRoute><PlaylistDetailPage /></ProtectedRoute>} />

@@ -150,6 +150,32 @@ services:
       - vod-network
     restart: unless-stopped
 
+  # Integracion con Academix (Fase 3). Sin base de datos, por eso no
+  # depende de cloud-sql-proxy. Los secretos van en su .env.
+  academix-service:
+    build:
+      context: .
+      dockerfile: backend/services/academix-service/Dockerfile
+    container_name: academix-service
+    # Opcional: sin .env el servicio arranca con valores por defecto.
+    env_file:
+      - path: ./backend/services/academix-service/.env
+        required: false
+    environment:
+      PORT: "50055"
+      SERVICE_ENV: prod
+      IDENTITY_GRPC_ADDR: identity-service:50051
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    depends_on:
+      redis:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+    networks:
+      - vod-network
+    restart: unless-stopped
+
   api-gateway:
     build:
       context: .
@@ -162,6 +188,7 @@ services:
       PLAYBACK_SERVICE_URL: playback-service:50052
       ANALYTICS_SERVICE_URL: analytics-service:50053
       CATALOG_SERVICE_URL: catalog-service:50054
+      ACADEMIX_SERVICE_URL: academix-service:50055
       # El dominio real del FRONTEND (Cloud Storage + LB) — con
       # dominios distintos, CORS_ORIGIN debe ser exacto o el navegador
       # rechaza las respuestas.
@@ -178,6 +205,7 @@ services:
       - playback-service
       - analytics-service
       - catalog-service
+      - academix-service
     networks:
       - vod-network
     restart: unless-stopped
