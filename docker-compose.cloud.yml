@@ -146,6 +146,32 @@ services:
       - vod-network
     restart: unless-stopped
 
+  # Integracion con Academix (Fase 3). Sin base de datos, por eso no
+  # depende de cloud-sql-proxy. Los secretos van en su .env.
+  academix-service:
+    build:
+      context: .
+      dockerfile: backend/services/academix-service/Dockerfile
+    container_name: academix-service
+    # Opcional: sin .env el servicio arranca con valores por defecto.
+    env_file:
+      - path: ./backend/services/academix-service/.env
+        required: false
+    environment:
+      PORT: "50055"
+      SERVICE_ENV: prod
+      IDENTITY_GRPC_ADDR: identity-service:50051
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    depends_on:
+      redis:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+    networks:
+      - vod-network
+    restart: unless-stopped
+
   api-gateway:
     build:
       context: .

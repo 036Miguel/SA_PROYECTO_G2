@@ -199,6 +199,35 @@ services:
       - vod-network
     restart: unless-stopped
 
+  # Integracion con Academix (Fase 3). Sin base de datos: la fuente de
+  # verdad es Academix. ACADEMIX_BASE_URL y ACADEMIX_JWT_SECRET van en
+  # backend/services/academix-service/.env, nunca en este archivo.
+  academix-service:
+    build:
+      context: .
+      dockerfile: backend/services/academix-service/Dockerfile
+    image: ghcr.io/036miguel/academix-service:${IMAGE_TAG:-latest}
+    container_name: academix-service
+    # Opcional: sin .env el servicio arranca con valores por defecto y no
+    # bloquea el `docker compose up` de quien no trabaja la integracion.
+    env_file:
+      - path: ./backend/services/academix-service/.env
+        required: false
+    environment:
+      PORT: "50055"
+      SERVICE_ENV: dev
+      IDENTITY_GRPC_ADDR: identity-service:50051
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    depends_on:
+      redis:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+    networks:
+      - vod-network
+    restart: unless-stopped
+
   # Integracion con el catalogo del grupo aliado (federacion, solo lectura).
   # FEDERATION_PEER_URL / FEDERATION_PEER_KEY se leen del .env de la RAIZ
   # (no versionado). Si faltan, el servicio arranca igual y el buscador
