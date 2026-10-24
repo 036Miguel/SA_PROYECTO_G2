@@ -232,14 +232,20 @@ export function buildIdentityServer(
 
     updatePerfil: async (call: grpc.ServerUnaryCall<any, any>, callback: grpc.sendUnaryData<any>) => {
       const r = call.request;
-      const result = await perfilService.updatePerfil(Number(r.usuarioId), {
-        nombre: r.nombre,
-        apellido: r.apellido,
-        carnet: r.carnet ?? '',
-        carrera: r.carrera ?? '',
-        semestreActual: r.semestreActual ?? 0,
-      });
-      callback(null, result);
+      try {
+        const result = await perfilService.updatePerfil(Number(r.usuarioId), {
+          nombre: r.nombre,
+          apellido: r.apellido,
+          carnet: r.carnet ?? '',
+          carrera: r.carrera ?? '',
+          semestreActual: r.semestreActual ?? 0,
+        });
+        callback(null, result);
+      } catch (err) {
+        // Antes un error de BD dejaba la llamada gRPC sin respuesta.
+        logger.error({ 'error.message': (err as Error)?.message, correlation_id: correlationIdDe(call) }, 'Error en UpdatePerfil');
+        callback(null, { success: false, message: 'No se pudo guardar el perfil. Intenta de nuevo.' });
+      }
     },
 
     changePassword: async (call: grpc.ServerUnaryCall<any, any>, callback: grpc.sendUnaryData<any>) => {

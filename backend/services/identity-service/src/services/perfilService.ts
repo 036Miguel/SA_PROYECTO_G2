@@ -25,7 +25,27 @@ async updatePerfil(
     if (!data.nombre?.trim() || !data.apellido?.trim()) {
     return { success: false, message: 'Nombre y apellido son obligatorios.' };
     }
-    await this.perfilRepository.updatePerfil(usuarioId, data);
+
+    const carnet = (data.carnet ?? '').trim();
+    if (carnet) {
+    if (!/^\d{6,12}$/.test(carnet)) {
+        return { success: false, message: 'El carné debe contener solo números (6 a 12 dígitos).' };
+    }
+    const duenio = await this.perfilRepository.findUsuarioIdPorCarnet(carnet);
+    if (duenio !== null && duenio !== usuarioId) {
+        return { success: false, message: 'Ese carné ya está registrado en otra cuenta.' };
+    }
+    }
+
+    try {
+    await this.perfilRepository.updatePerfil(usuarioId, { ...data, carnet });
+    } catch (err) {
+    // Carrera critica de dos cuentas guardando el mismo carne a la vez.
+    if ((err as { code?: string })?.code === 'ER_DUP_ENTRY') {
+        return { success: false, message: 'Ese carné ya está registrado en otra cuenta.' };
+    }
+    throw err;
+    }
     return { success: true, message: 'Perfil actualizado exitosamente.' };
 }
 

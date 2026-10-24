@@ -37,10 +37,20 @@ spec:
                 - "--port=3306"
                 - "--credentials-file=/secrets/cloudsql/credentials.json"
                 - "$(CLOUD_SQL_INSTANCE_CONNECTION_NAME)"
+                # Endpoint de salud del proxy (/startup, :9090) para el startupProbe.
+                - "--health-check"
+                - "--http-address=0.0.0.0"
               env:
                 - name: CLOUD_SQL_INSTANCE_CONNECTION_NAME
                   valueFrom:
                     configMapKeyRef: { name: app-config, key: CLOUD_SQL_INSTANCE_CONNECTION_NAME }
+              # El contenedor principal NO arranca hasta que el proxy este
+              # escuchando: sin esto el script conecta a MySQL antes de que el
+              # proxy termine de autorizar (~6 s) y el Job termina en Error.
+              startupProbe:
+                httpGet: { path: /startup, port: 9090 }
+                periodSeconds: 2
+                failureThreshold: 30
               resources:
                 requests: { cpu: 50m, memory: 64Mi }
                 limits: { cpu: 100m, memory: 128Mi }
@@ -110,10 +120,20 @@ spec:
                 - "--port=3306"
                 - "--credentials-file=/secrets/cloudsql/credentials.json"
                 - "$(CLOUD_SQL_INSTANCE_CONNECTION_NAME)"
+                # Endpoint de salud del proxy (/startup, :9090) para el startupProbe.
+                - "--health-check"
+                - "--http-address=0.0.0.0"
               env:
                 - name: CLOUD_SQL_INSTANCE_CONNECTION_NAME
                   valueFrom:
                     configMapKeyRef: { name: app-config, key: CLOUD_SQL_INSTANCE_CONNECTION_NAME }
+              # El contenedor principal NO arranca hasta que el proxy este
+              # escuchando: sin esto el script conecta a MySQL antes de que el
+              # proxy termine de autorizar (~6 s) y el Job termina en Error.
+              startupProbe:
+                httpGet: { path: /startup, port: 9090 }
+                periodSeconds: 2
+                failureThreshold: 30
               resources:
                 requests: { cpu: 50m, memory: 64Mi }
                 limits: { cpu: 100m, memory: 128Mi }
@@ -192,10 +212,20 @@ spec:
                 - "--port=3306"
                 - "--credentials-file=/secrets/cloudsql/credentials.json"
                 - "$(CLOUD_SQL_INSTANCE_CONNECTION_NAME)"
+                # Endpoint de salud del proxy (/startup, :9090) para el startupProbe.
+                - "--health-check"
+                - "--http-address=0.0.0.0"
               env:
                 - name: CLOUD_SQL_INSTANCE_CONNECTION_NAME
                   valueFrom:
                     configMapKeyRef: { name: app-config, key: CLOUD_SQL_INSTANCE_CONNECTION_NAME }
+              # El contenedor principal NO arranca hasta que el proxy este
+              # escuchando: sin esto el script conecta a MySQL antes de que el
+              # proxy termine de autorizar (~6 s) y el Job termina en Error.
+              startupProbe:
+                httpGet: { path: /startup, port: 9090 }
+                periodSeconds: 2
+                failureThreshold: 30
               resources:
                 requests: { cpu: 50m, memory: 64Mi }
                 limits: { cpu: 100m, memory: 128Mi }

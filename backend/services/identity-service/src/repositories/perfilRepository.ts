@@ -14,6 +14,8 @@ roles: string[];
 
 export interface IPerfilRepository {
 getPerfil(usuarioId: number): Promise<PerfilRow | null>;
+/** Dueño del carné (null si esta libre); el carné es UNIQUE entre todas las cuentas. */
+findUsuarioIdPorCarnet(carnet: string): Promise<number | null>;
 updatePerfil(
     usuarioId: number,
     data: { nombre: string; apellido: string; carnet: string; carrera: string; semestreActual: number }
@@ -53,6 +55,15 @@ async getPerfil(usuarioId: number): Promise<PerfilRow | null> {
     };
 }
 
+async findUsuarioIdPorCarnet(carnet: string): Promise<number | null> {
+    const pool = getPool();
+    const [rows] = await pool.query<RowDataPacket[]>(
+    `SELECT usuario_id FROM perfil_estudiante WHERE carnet = ? LIMIT 1`,
+    [carnet]
+    );
+    return rows.length > 0 ? Number(rows[0].usuario_id) : null;
+}
+
 async updatePerfil(
     usuarioId: number,
     data: { nombre: string; apellido: string; carnet: string; carrera: string; semestreActual: number }
@@ -68,13 +79,37 @@ async updatePerfil(
         usuarioId,
     ]);
 
-    await conn.query(
-        `INSERT INTO perfil_estudiante (usuario_id, carnet, carrera, semestre_actual)
-        VALUES (?, ?, ?, ?)
-        ON DUPLICATE KEY UPDATE
-            carnet = VALUES(carnet), carrera = VALUES(carrera), semestre_actual = VALUES(semestre_actual)`,
-        [usuarioId, data.carnet.trim() || null, data.carrera.trim() || null, data.semestreActual || null]
+    const carnet = data.carnet.trim();
+    const carrera = data.carrera.trim() || null;
+    const semestre = data.semestreActual || null;
+
+    const [existente] = await conn.query<RowDataPacket[]>(
+        `SELECT usuario_id FROM perfil_estudiante WHERE usuario_id = ? FOR UPDATE`,
+        [usuarioId]
     );
+
+    // UPDATE / INSERT explicitos (no INSERT ... ON DUPLICATE KEY UPDATE): con el
+    // carne UNIQUE, ese atajo de MySQL actualiza la fila de OTRA cuenta que ya
+    // tenga ese carne y devuelve exito sin tocar la del usuario.
+    if (existente.length > 0) {
+        if (carnet) {
+        await conn.query(
+            `UPDATE perfil_estudiante SET carnet = ?, carrera = ?, semestre_actual = ? WHERE usuario_id = ?`,
+            [carnet, carrera, semestre, usuarioId]
+        );
+        } else {
+        // Sin carne nuevo: se conserva el que ya tiene (carnet es NOT NULL).
+        await conn.query(
+            `UPDATE perfil_estudiante SET carrera = ?, semestre_actual = ? WHERE usuario_id = ?`,
+            [carrera, semestre, usuarioId]
+        );
+        }
+    } else if (carnet) {
+        await conn.query(
+        `INSERT INTO perfil_estudiante (usuario_id, carnet, carrera, semestre_actual) VALUES (?, ?, ?, ?)`,
+        [usuarioId, carnet, carrera, semestre]
+        );
+    }
 
     await conn.commit();
     } catch (err) {
