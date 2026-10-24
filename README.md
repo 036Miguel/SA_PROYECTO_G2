@@ -1,15 +1,47 @@
-1. Carátula formal e Índice estructurado. 
+<div align="center">
+
+**Universidad de San Carlos de Guatemala**
+**Facultad de Ingeniería**
+**Escuela de Ciencias y Sistemas**
+
+Software Avanzado · Laboratorio
+Segundo Semestre 2026
+
+---
+
+# YoUSAC
+### Plataforma de Video Bajo Demanda Académico, Cloud-Native y Federada
+
+*Arquitectura de microservicios en GKE · Infraestructura como Código · Federación de catálogos*
+
+</div>
+
+---
 
 ## Índice
 1. Introducción
 2. Requerimientos del sistema
 3. Modelo de Casos de Uso (UML)
-4. Vista de Arquitectura (Modelo 4+1 vistas de Krutchten)
-5. Diseño del Modelado de Datos
-6. Diseño UI/UX (Mockups)
-7. Diseño UI/UX Fase 2 (Quetxal TV) — Mockups Nuevos
+4. Vista de Arquitectura (Modelo 4+1 vistas de Krutchten) 
+5. Diagrama de Arquitectura de Alto Nivel / Bloques General
+6. Matriz de Decisiones Técnicas (Qué, Por qué y Para qué)
+7. Matriz SOLID — Módulos de Federación e Integración
 8. Conclusiones
 
+
+
+---
+
+## Introducción
+
+Las clases grabadas de una facultad se concentran en picos de demanda (exámenes, entregas) y mezclan servicios con necesidades muy distintas: autenticación, catálogo, reproducción y analítica. Un sistema monolítico obliga a escalar todo a la vez y hace que una falla en un módulo afecte a todos.
+
+**YoUSAC** resuelve esto con microservicios independientes en Node.js, Go y Python que se comunican por gRPC detrás de un API Gateway, cada uno con su propia base de datos en Cloud SQL. Se despliega en **GKE** con réplicas, límites de recursos, sondas de salud, Ingress con HTTPS y Redis persistente. Toda la infraestructura se crea con **Terraform**, se configura con **Ansible** y se publica con un pipeline de **GitHub Actions** (tests, build, push a GHCR y despliegue).
+
+El proyecto incorpora capítulos de video, material adjunto en Cloud Storage y un recomendador por popularidad y valoración. Además, se **federa** con el catálogo del Grupo 10: el buscador muestra grabaciones locales y externas con su origen y las reproduce de forma transparente. Convive con el proyecto *Academix Pass & CertiHub*, que comparte el mismo enfoque de infraestructura como código.
+
+
+---
 
 
 # Requerimientos del sistema 
@@ -793,11 +825,10 @@ Análisis de dónde, cómo y por qué se aplicaron los cinco principios en los m
 | **D — Inversión de dependencias** | Gateway → `federation-service`; `federation-service` → configuración; frontend → `catalogApi`; Kubernetes (ConfigMap y Secret) | El gateway depende de una **URL abstracta** (`FEDERATION_SERVICE_URL`), no del aliado concreto. El servicio depende de `FEDERATION_PEER_URL` y `FEDERATION_PEER_KEY`, inyectados por entorno: cambiar de Grupo 10 a otro grupo es un cambio de configuración, no de código. La llave vive solo en un Secret. El mapper depende de la **forma del contrato**, no del cliente HTTP. La interfaz consume `catalogApi`, no `fetch` directo. | Los módulos de alto nivel (búsqueda, reproducción) no dependen de los detalles de bajo nivel (URL, formato, llave del aliado). Permite desplegar el mismo código en cualquier entorno y probar sin red. | **Parcial.** `peerClient.ts` importa la configuración y `fetch` directamente, sin una interfaz inyectable; por eso las pruebas cubren el mapper pero no el cliente. Definir una interfaz `PeerClient` e inyectarla en `server.ts` permitiría simular al aliado en las pruebas. |
 
 
-<hr style="border: 2px solid #032095;">
+***
 
-## Conclusiones
-La plataforma **YoUSAC** representa una solución estratégica para transformar la forma en que los estudiantes acceden al contenido académico. A través del modelado de requerimientos, casos de uso, arquitectura, datos e interfaces, se logró definir una propuesta sólida que responde a necesidades reales de organización, accesibilidad y seguimiento del aprendizaje.
+## Conclusión
 
-El uso de diagramas permitió estructurar el sistema de manera clara y comprensible, facilitando la identificación de actores, procesos, dependencias y restricciones. Asimismo, la propuesta contempla principios de escalabilidad, seguridad, mantenibilidad y experiencia de usuario, elementos fundamentales para un sistema que pueda crecer y adaptarse a futuras necesidades institucionales.
+El proyecto demuestra que un diseño desacoplado permite escalar y desplegar cada módulo por separado, y que la infraestructura reproducible desde un tag reduce los errores manuales. La federación se integró sin modificar los servicios existentes, gracias a un servicio de integración y a un identificador sintético que reutiliza notas, marcadores y avance.
 
-**YoUSAC** no solo constituye una herramienta de streaming educativo, sino también un modelo de arquitectura y diseño orientado a mejorar la gestión del conocimiento académico y fortalecer el proceso de formación universitaria.
+El diseño aplica los principios SOLID, aunque en forma parcial en tres puntos que quedaron documentados (ramas en el gateway, una excepción en la interfaz y un cliente sin interfaz inyectable). Quedan como trabajo futuro la **cobertura de pruebas del 75 %**, los **smoke tests** y la **telemetría** (Prometheus, Grafana y ELK) en YoUSAC, que ya existen parcialmente en Academix, y la integración concreta con Academix Pass.
