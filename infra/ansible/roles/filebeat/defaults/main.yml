@@ -1,0 +1,17 @@
+---
+# Debe coincidir con elk_version del rol elk.
+elk_version: "8.15.3"
+
+# Destino de Beats (IP interna o externa de obs-vm), puerto de Logstash.
+obs_logstash_host: ""
+obs_logstash_port: 5044
+
+# Campos que identifican el origen (se sobreescriben por host en el inventario).
+filebeat_service_system: academix
+filebeat_service_environment: dev
+
+# CA que genero el rol elk (descargado al controlador).
+filebeat_ca_src: "{{ playbook_dir }}/../.artifacts/elk-ca.crt"
+filebeat_ca_dest: /etc/filebeat/certs/elk-ca.crt
+
+filebeat_container_logs_path: /var/lib/docker/containers/*/*.log

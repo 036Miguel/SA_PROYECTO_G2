@@ -379,4 +379,6 @@ infra/**/.terraform/
 infra/**/*.tfstate*
 infra/**/*.tfvars
 infra/ansible/inventory/hosts.ini
+infra/ansible/inventory/observability.ini
+infra/ansible/.artifacts/
 infra/ansible/kubeconfig/

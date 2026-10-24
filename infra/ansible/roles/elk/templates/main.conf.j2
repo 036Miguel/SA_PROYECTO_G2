@@ -1,0 +1,26 @@
+# Gestionado por Ansible (rol elk).
+# PLACEHOLDER MINIMO: T18 reemplaza este archivo con el pipeline completo
+# (filtros, normalizacion de campos, enrutamiento a yousac-/academix-/audit-).
+# Ruta en la VM: {{ elk_dir }}/pipeline/main.conf (montada en /usr/share/logstash/pipeline).
+input {
+  beats {
+    port => 5044
+    ssl_enabled => true
+    ssl_certificate => "/usr/share/logstash/certs/server.crt"
+    ssl_key => "/usr/share/logstash/certs/server.key"
+  }
+}
+
+output {
+  elasticsearch {
+    hosts => ["https://elasticsearch:9200"]
+    user => "logstash_writer"
+    password => "${LOGSTASH_WRITER_PASSWORD}"
+    ssl_enabled => true
+    ssl_certificate_authorities => ["/usr/share/logstash/certs/ca.crt"]
+    # El ILM y las plantillas los define Ansible (rol elk), no Logstash.
+    manage_template => false
+    ilm_enabled => false
+    index => "%{[service][system]}-logs-%{+YYYY.MM.dd}"
+  }
+}

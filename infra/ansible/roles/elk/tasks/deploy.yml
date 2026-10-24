@@ -1,0 +1,35 @@
+---
+- name: Archivo .env de Compose (secretos, solo root)
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ elk_dir }}/.env"
+    mode: "0600"
+  no_log: true
+  notify: Reiniciar stack ELK
+
+- name: docker-compose.yml
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ elk_dir }}/docker-compose.yml"
+    mode: "0644"
+  notify: Reiniciar stack ELK
+
+- name: Pipeline minimo de Logstash (T18 lo reemplaza)
+  ansible.builtin.template:
+    src: main.conf.j2
+    dest: "{{ elk_dir }}/pipeline/main.conf"
+    mode: "0644"
+  notify: Reiniciar stack ELK
+
+- name: Configuracion de Nginx
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: "{{ elk_dir }}/nginx/default.conf"
+    mode: "0644"
+  notify: Reiniciar stack ELK
+
+- name: Levantar el stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ elk_dir }}"
+    state: present
+    pull: missing

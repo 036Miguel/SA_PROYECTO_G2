@@ -1,0 +1,30 @@
+---
+- name: Verificar valores requeridos
+  ansible.builtin.assert:
+    that:
+      - item.value | length > 0
+    fail_msg: "Falta {{ item.key }}: exportar la variable de entorno o definirla en el inventario."
+    quiet: true
+  loop: "{{ required | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  vars:
+    required:
+      ELASTIC_PASSWORD: "{{ elastic_password }}"
+      KIBANA_SYSTEM_PASSWORD: "{{ kibana_system_password }}"
+      LOGSTASH_WRITER_PASSWORD: "{{ logstash_writer_password }}"
+      obs_vm_external_ip: "{{ obs_vm_external_ip }}"
+      obs_vm_internal_ip: "{{ obs_vm_internal_ip }}"
+  no_log: true
+
+- name: Instalar Docker y el plugin compose
+  ansible.builtin.import_tasks: docker.yml
+
+- name: Generar certificados TLS
+  ansible.builtin.import_tasks: certs.yml
+
+- name: Desplegar el stack con Docker Compose
+  ansible.builtin.import_tasks: deploy.yml
+
+- name: Configurar Elasticsearch (usuarios, ILM, plantillas)
+  ansible.builtin.import_tasks: configure.yml
