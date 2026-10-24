@@ -1,0 +1,347 @@
+<mxfile host="65bd71144e">
+  <diagram name="Vista de Despliegue Fase 3 (YoUSAC + Academix + ELK)" id="fase3-despliegue-elk">
+    <mxGraphModel dx="2120" dy="1380" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2120" pageHeight="1380" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- TITLE -->
+        <mxCell id="title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=22;fontStyle=1;fontColor=#1F2430;" value="Vista de Despliegue e Integración (Fase 3) — YoUSAC (GKE Autopilot), Academix Pass &amp;amp; CertiHub (K3s) y Stack ELK (obs-vm)" vertex="1">
+          <mxGeometry x="60" y="18" width="2000" height="36" as="geometry"/>
+        </mxCell>
+
+        <!-- ================= TOP ROW: ACTORS & EXTERNAL SERVICES ================= -->
+        <mxCell id="ext_users" parent="1" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;fillColor=#FFFFFF;strokeColor=#1F2430;verticalAlign=top;align=center;fontSize=12;fontStyle=1;size=12;fontColor=#1F2430;" value="&amp;lt;&amp;lt;device&amp;gt;&amp;gt;&lt;br&gt;Usuarios y Personal (Navegador Web)" vertex="1">
+          <mxGeometry x="60" y="80" width="360" height="115" as="geometry"/>
+        </mxCell>
+        <mxCell id="ext_users_in" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="• Estudiante YoUSAC (Talleres, Reservas, Billetera PDF)&lt;br&gt;• Personal Academix (Check-in con X-Staff-Key / Revocación)&lt;br&gt;• Administrador DevOps (Consola Kibana HTTPS :443)" vertex="1">
+          <mxGeometry x="80" y="125" width="325" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="ext_sql" parent="1" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;fillColor=#DAE8FC;strokeColor=#6C8EBF;verticalAlign=top;align=center;fontSize=12;fontStyle=1;size=12;fontColor=#1F2430;" value="&amp;lt;&amp;lt;cloud&amp;gt;&amp;gt;&lt;br&gt;Cloud SQL — MySQL 8.0 Administrado" vertex="1">
+          <mxGeometry x="455" y="80" width="350" height="115" as="geometry"/>
+        </mxCell>
+        <mxCell id="ext_sql_in" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6C8EBF;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="• Bases: identity_catalog_db · catalog_db · playback_db · analytics_db&lt;br&gt;• Fuera del clúster GKE (persistencia administrada)&lt;br&gt;• Acceso privado vía sidecar cloud-sql-proxy (:3306)" vertex="1">
+          <mxGeometry x="475" y="125" width="315" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="ext_vercel" parent="1" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;fillColor=#FFFFFF;strokeColor=#1F2430;verticalAlign=top;align=center;fontSize=12;fontStyle=1;size=12;fontColor=#1F2430;" value="&amp;lt;&amp;lt;cloud&amp;gt;&amp;gt;&lt;br&gt;Vercel CDN Edge (Frontend Academix)" vertex="1">
+          <mxGeometry x="855" y="80" width="480" height="115" as="geometry"/>
+        </mxCell>
+        <mxCell id="ext_vercel_in" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="• SPA React + Vite (sa-practica-202101927.vercel.app)&lt;br&gt;• Verificación pública QR (?codigo=XXXX-...) hacia GET /api/certificates/verify/:codigo&lt;br&gt;• Portal de personal (/checkin) hacia POST /api/reservations/checkin" vertex="1">
+          <mxGeometry x="875" y="125" width="445" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="ext_ghcr" parent="1" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;fillColor=#FFFFFF;strokeColor=#1F2430;verticalAlign=top;align=center;fontSize=12;fontStyle=1;size=12;fontColor=#1F2430;" value="&amp;lt;&amp;lt;registry&amp;gt;&amp;gt;&lt;br&gt;GitHub Container Registry (ghcr.io)" vertex="1">
+          <mxGeometry x="1500" y="80" width="560" height="115" as="geometry"/>
+        </mxCell>
+        <mxCell id="ext_ghcr_in" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="• YoUSAC: frontend, api-gateway, identity, catalog, playback, analytics, federation, academix-service&lt;br&gt;• Academix: academix-catalog, academix-reservations, academix-worker, academix-certificates&lt;br&gt;• Despliegue 100% inmutable por tag semántico desde GitHub Actions" vertex="1">
+          <mxGeometry x="1520" y="125" width="525" height="58" as="geometry"/>
+        </mxCell>
+
+        <!-- ================= COLUMN 1: GKE AUTOPILOT (YoUSAC) [x=60..630] ================= -->
+        <mxCell id="gke_box" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontSize=13;fontStyle=1;fontColor=#1F2430;" value="&amp;lt;&amp;lt;cluster&amp;gt;&amp;gt; GKE Autopilot — yousac-gke (us-central1 · VPC yousac-vpc 10.20.0.0/20)" vertex="1">
+          <mxGeometry x="60" y="265" width="570" height="1010" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="gke_ns" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=5;fontSize=12;fontStyle=1;fontColor=#1F2430;" value="Namespace: yousac" vertex="1">
+          <mxGeometry x="80" y="305" width="530" height="950" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="gke_ing" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=11;fontColor=#1F2430;align=center;" value="&lt;b&gt;GKE Ingress Controller / External HTTP(S) Load Balancer (:80 / :443)&lt;/b&gt;&lt;br&gt;Ruteo: &lt;b&gt;/&lt;/b&gt; ➔ frontend:80 &amp;nbsp;|&amp;nbsp; &lt;b&gt;/api/*&lt;/b&gt; ➔ api-gateway:8080 &amp;nbsp;|&amp;nbsp; Inyecta X-Forwarded-For (2 saltos)" vertex="1">
+          <mxGeometry x="100" y="340" width="490" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="gke_fe" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;Deployment: frontend&lt;/b&gt; (React/Nginx :80)&lt;br&gt;• 2 réplicas · ClusterIP :80&lt;br&gt;• Bloque TalleresAcademix (Curso/Clase)&lt;br&gt;• Vistas: /academix/reservas y /academix/certificaciones" vertex="1">
+          <mxGeometry x="100" y="430" width="230" height="88" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="gke_gw" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;Deployment: api-gateway&lt;/b&gt; (Express :8080)&lt;br&gt;• 2 réplicas · &lt;b&gt;TRUST_PROXY_HOPS=2&lt;/b&gt;&lt;br&gt;• Rutas /api/academix/* (requireAuth)&lt;br&gt;• Propaga x-correlation-id · Logs pino JSON" vertex="1">
+          <mxGeometry x="360" y="430" width="230" height="88" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="gke_acad" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;strokeWidth=2;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;Deployment: academix-service (NUEVO — Go 1.24 · gRPC ClusterIP :50055)&lt;/b&gt;&lt;br&gt;• 2 réplicas · Sin base de datos propia · Probes gRPC nativos&lt;br&gt;• Resuelve perfil vía gRPC GetPerfil (:50051) y exige carné registrado (RF-065)&lt;br&gt;• Firma JWT HS256 por petición (iss=yousac, aud=academix, sub=carné, exp-iat=60s)&lt;br&gt;• Circuit Breaker (gobreaker: ≥5 fallos / 30s) · Timeouts 3s (PDF 10s) · Logs slog JSON" vertex="1">
+          <mxGeometry x="100" y="555" width="490" height="110" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="gke_id" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;Deployment: identity-service&lt;/b&gt;&lt;br&gt;• TypeScript · gRPC ClusterIP :50051&lt;br&gt;• RPCs: ValidateToken, GetPerfil (carné)&lt;br&gt;• Auditoría pino JSON: login_failed,&lt;br&gt;  login_success, logout + ip_origen" vertex="1">
+          <mxGeometry x="100" y="700" width="220" height="95" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="gke_core" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;Microservicios Core YoUSAC&lt;/b&gt;&lt;br&gt;• playback-service (Go gRPC :50052)&lt;br&gt;• analytics-service (Python gRPC :50053)&lt;br&gt;• catalog-service (TS gRPC :50054)&lt;br&gt;• federation-service (TS HTTP :8090)" vertex="1">
+          <mxGeometry x="370" y="700" width="220" height="95" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="gke_redis" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E1D5E7;strokeColor=#9673A6;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;Deployment: redis (ClusterIP :6379)&lt;/b&gt;&lt;br&gt;• academix:talleres:&amp;lt;cod&amp;gt; (TTL 60s)&lt;br&gt;• academix:talleres:&amp;lt;cod&amp;gt;:stale (TTL 24h)&lt;br&gt;• yousac:perfil:&amp;lt;id&amp;gt; (TTL 5m)" vertex="1">
+          <mxGeometry x="100" y="825" width="220" height="82" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="gke_cfg" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;ConfigMap app-config + Secrets&lt;/b&gt;&lt;br&gt;• Secret &lt;b&gt;academix-secrets&lt;/b&gt;:&lt;br&gt;  ACADEMIX_BASE_URL, ACADEMIX_JWT_SECRET&lt;br&gt;• Anotación checksum/academix-secrets" vertex="1">
+          <mxGeometry x="370" y="825" width="220" height="82" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="gke_sqlproxy" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#1F2430;align=center;" value="&lt;b&gt;Sidecars: cloud-sql-proxy (:3306)&lt;/b&gt; en pods de identity, catalog, playback y analytics" vertex="1">
+          <mxGeometry x="100" y="930" width="490" height="45" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="gke_fb" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#D5E8D4;strokeColor=#82B366;strokeWidth=2;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;DaemonSet: filebeat (Filebeat 8.15.3 — Compatible GKE Autopilot)&lt;/b&gt;&lt;br&gt;• SecurityContext: privileged=false, readOnlyRootFilesystem=true, capabilities drop=[ALL]&lt;br&gt;• Monta hostPath &lt;b&gt;/var/log/containers/*_yousac_*.log&lt;/b&gt; (readOnly) y registry en emptyDir (64Mi)&lt;br&gt;• Procesadores: add_kubernetes_metadata + decode_json_fields · Fuerza service.system=yousac&lt;br&gt;• Secret &lt;b&gt;filebeat-ca&lt;/b&gt; (/etc/filebeat-certs/ca.crt) · Envía por Beats TLS a ELK_LOGSTASH_HOST:5044" vertex="1">
+          <mxGeometry x="100" y="1005" width="490" height="115" as="geometry"/>
+        </mxCell>
+
+        <!-- ================= COLUMN 2: K3S CLUSTER (ACADEMIX) [x=770..1360] ================= -->
+        <mxCell id="k3s_box" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontSize=13;fontStyle=1;fontColor=#1F2430;" value="&amp;lt;&amp;lt;node&amp;gt;&amp;gt; Clúster K3s — vm-production-k3s (VPC academix9-vpc 10.10.0.0/24)" vertex="1">
+          <mxGeometry x="770" y="265" width="590" height="1010" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="k3s_ns" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=5;fontSize=12;fontStyle=1;fontColor=#1F2430;" value="Namespace: academix" vertex="1">
+          <mxGeometry x="790" y="305" width="550" height="765" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="k3s_ing" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=11;fontColor=#1F2430;align=center;" value="&lt;b&gt;Traefik Ingress Controller (:80 / :443) + cert-manager (Let's Encrypt TLS)&lt;/b&gt;&lt;br&gt;Middlewares StripPrefix: &lt;b&gt;/api/catalog&lt;/b&gt; ➔ :3001 &amp;nbsp;|&amp;nbsp; &lt;b&gt;/api/reservations&lt;/b&gt; ➔ :3002 &amp;nbsp;|&amp;nbsp; &lt;b&gt;/api&lt;/b&gt; ➔ certificates:3004" vertex="1">
+          <mxGeometry x="810" y="340" width="510" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="k3s_cat" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;Deployment: catalog&lt;/b&gt; (TypeScript)&lt;br&gt;• HTTP :3001 · gRPC :50051&lt;br&gt;• Filtro GET /eventos?curso=&amp;lt;codigo&amp;gt;&lt;br&gt;• Códigos: MADISC, AED, POO, BD1, SO1, RC1&lt;br&gt;• Descuento atómico de cupos · pino JSON" vertex="1">
+          <mxGeometry x="810" y="430" width="235" height="100" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="k3s_res" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;Deployment: reservations&lt;/b&gt; (TypeScript)&lt;br&gt;• HTTP :3002 · Auth JWT (sub=carné) + X-Staff-Key&lt;br&gt;• Idempotencia (estudiante_id_ref, idempotency_key)&lt;br&gt;• Check-in transaccional + Outbox SQL de asistencia&lt;br&gt;• Publica en RabbitMQ · pino JSON" vertex="1">
+          <mxGeometry x="1085" y="430" width="235" height="100" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="k3s_mq" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;Deployment: rabbitmq:3.13&lt;/b&gt;&lt;br&gt;• AMQP ClusterIP :5672 · Mgmt :15672&lt;br&gt;• Cola durable: &lt;b&gt;reservas.solicitudes&lt;/b&gt;&lt;br&gt;• Cola durable: &lt;b&gt;asistencias.registradas&lt;/b&gt;&lt;br&gt;• Confirmación manual (ACK/NACK)" vertex="1">
+          <mxGeometry x="810" y="575" width="235" height="100" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="k3s_wrk" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;Deployment: worker&lt;/b&gt; (TypeScript · 2 réplicas)&lt;br&gt;• Health/Metrics :3003 · Consume reservas.solicitudes&lt;br&gt;• Invoca gRPC ReservarCupo (:50051)&lt;br&gt;• Genera ticketId (UUID) y codigoValidacion&lt;br&gt;• Persiste estado final · pino JSON" vertex="1">
+          <mxGeometry x="1085" y="575" width="235" height="100" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="k3s_cert" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;strokeWidth=2;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;Deployment: certificates — CertiHub (NUEVO — Python 3.12 + FastAPI :3004)&lt;/b&gt;&lt;br&gt;• Consume &lt;b&gt;asistencias.registradas&lt;/b&gt; (idempotente por UNIQUE reserva_id_ref) y consulta gRPC ObtenerEvento (:50051)&lt;br&gt;• Firma código de autenticidad con &lt;b&gt;HMAC-SHA256&lt;/b&gt; (CERT_SIGNING_SECRET) · Diploma ACX-AAAA-DIP-NNNNN&lt;br&gt;• Genera PDF bajo demanda (ReportLab) con QR hacia CERT_VERIFY_BASE_URL/?codigo=...&lt;br&gt;• Endpoints: GET /certificates, GET /certificates/:id/pdf, GET /certificates/verify/:codigo, POST /certificates/:id/revocar" vertex="1">
+          <mxGeometry x="810" y="710" width="510" height="110" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="k3s_pg" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;Deployment: postgres:16 (ClusterIP :5432 + PVC local-path 5Gi)&lt;/b&gt;&lt;br&gt;• Esquema &lt;b&gt;catalogo&lt;/b&gt; (tabla evento + curso_codigo) &amp;nbsp;|&amp;nbsp; Esquema &lt;b&gt;reservas&lt;/b&gt; (tabla reserva + asistencia_outbox)&lt;br&gt;• Esquema &lt;b&gt;certificados&lt;/b&gt; (tabla certificado: diploma_id, reserva_id_ref, codigo_autenticidad, hash, estado)&lt;br&gt;• Aislamiento estricto por esquema sin claves foráneas cruzadas" vertex="1">
+          <mxGeometry x="810" y="850" width="510" height="90" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="k3s_cfg" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;ConfigMap academix-config + Secret academix-secrets + Secret ghcr-pull&lt;/b&gt;&lt;br&gt;• DATABASE_URL · AMQP_URL · INTEGRATION_JWT_SECRET · CERT_SIGNING_SECRET · STAFF_API_KEY&lt;br&gt;• CATALOG_GRPC_URL=catalog:50051 · CERT_VERIFY_BASE_URL=https://sa-practica-202101927.vercel.app" vertex="1">
+          <mxGeometry x="810" y="965" width="510" height="80" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="k3s_log_ns" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=5;fontSize=12;fontStyle=1;fontColor=#1F2430;" value="Namespace: logging (K3s) + Agente Filebeat en VMs Academix" vertex="1">
+          <mxGeometry x="790" y="1085" width="550" height="170" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="k3s_fb" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#D5E8D4;strokeColor=#82B366;strokeWidth=2;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;DaemonSet: filebeat (ns: logging) + Servicio systemd filebeat (vm-development / vm-production-k3s)&lt;/b&gt;&lt;br&gt;• Lee /var/log/containers/*.log (K3s) y /var/lib/docker/containers/*/*.log (VMs)&lt;br&gt;• Procesadores: add_kubernetes_metadata / add_docker_metadata + decode_json_fields&lt;br&gt;• Fuerza service.system=academix · Secret &lt;b&gt;filebeat-ca&lt;/b&gt; · Salida Beats TLS a LOGSTASH_HOST:5044" vertex="1">
+          <mxGeometry x="810" y="1120" width="510" height="110" as="geometry"/>
+        </mxCell>
+
+        <!-- ================= COLUMN 3: OBSERVABILITY VM (ELK STACK) [x=1500..2060] ================= -->
+        <mxCell id="obs_box" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontSize=13;fontStyle=1;fontColor=#1F2430;" value="&amp;lt;&amp;lt;node&amp;gt;&amp;gt; VM de Observabilidad — obs-vm (e2-standard-2 · 2 vCPU · 8 GB RAM · 50 GB)" vertex="1">
+          <mxGeometry x="1500" y="265" width="560" height="1010" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="obs_fw" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;Red y Firewall VPC (Subred pública 10.20.0.0/20 · IP estática yousac-obs-vm-ip)&lt;/b&gt;&lt;br&gt;• &lt;b&gt;TCP 5044&lt;/b&gt; (yousac-obs-allow-logstash): rango de pods GKE + IPs /32 VMs Academix&lt;br&gt;• &lt;b&gt;TCP 443&lt;/b&gt; (yousac-obs-allow-kibana): acceso HTTPS a Kibana vía Nginx&lt;br&gt;• &lt;b&gt;TCP 22&lt;/b&gt; (yousac-obs-allow-ssh): provisión Ansible · &lt;b&gt;9200 y 5601 cerrados al exterior&lt;/b&gt;" vertex="1">
+          <mxGeometry x="1520" y="305" width="520" height="88" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="obs_compose" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#1F2430;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=5;fontSize=12;fontStyle=1;fontColor=#1F2430;" value="Docker Compose (/opt/elk) — Stack ELK 8.15.3 + Certificados X.509 (PKCS#8)" vertex="1">
+          <mxGeometry x="1520" y="410" width="520" height="845" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="obs_ls" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;strokeWidth=2;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;Container: logstash:8.15.3 (Puerto público TCP 0.0.0.0:5044 con TLS)&lt;/b&gt;&lt;br&gt;• Certificado X.509 de servidor con SANs (IP interna, IP pública, localhost) y llave PKCS#8&lt;br&gt;• Decodifica JSON anidado, normaliza [log][level] ∈ {INFO, WARN, ERROR} y [service][system]&lt;br&gt;• Etiqueta &lt;b&gt;audit&lt;/b&gt; cuando [event][category] ∈ {audit, authentication, authorization}&lt;br&gt;• Elimina campos sensibles: password, token, authorization, cookie, codigoValidacion, x-staff-key" vertex="1">
+          <mxGeometry x="1540" y="448" width="480" height="125" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="obs_es" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;strokeWidth=2;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;Container: elasticsearch:8.15.3 (Bind exclusivo 127.0.0.1:9200 · HTTPS interno)&lt;/b&gt;&lt;br&gt;• Single-node · xpack.security.enabled=true · Heap JVM fijo 2 GB (-Xms2g -Xmx2g) · 0 réplicas&lt;br&gt;• Índices operativos: &lt;b&gt;yousac-logs-YYYY.MM.dd&lt;/b&gt; y &lt;b&gt;academix-logs-YYYY.MM.dd&lt;/b&gt; (ILM &lt;b&gt;logs-7d&lt;/b&gt;: 7 días)&lt;br&gt;• Índice de auditoría: &lt;b&gt;audit-YYYY.MM.dd&lt;/b&gt; (ILM &lt;b&gt;audit-30d&lt;/b&gt;: 30 días)&lt;br&gt;• Usuario de mínimo privilegio &lt;b&gt;logstash_writer&lt;/b&gt; · Volumen persistente &lt;b&gt;es_data&lt;/b&gt;" vertex="1">
+          <mxGeometry x="1540" y="615" width="480" height="135" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="obs_kb" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#D5E8D4;strokeColor=#82B366;strokeWidth=2;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;Container: kibana:8.15.3 (Bind exclusivo 127.0.0.1:5601)&lt;/b&gt;&lt;br&gt;• Autenticado contra Elasticsearch con cuenta de servicio &lt;b&gt;kibana_system&lt;/b&gt;&lt;br&gt;• 4 Data Views importados vía API: &lt;b&gt;yousac-logs-*&lt;/b&gt;, &lt;b&gt;academix-logs-*&lt;/b&gt;, &lt;b&gt;audit-*&lt;/b&gt;, &lt;b&gt;*-logs-*&lt;/b&gt;&lt;br&gt;• Dashboard &lt;b&gt;&quot;YoUSAC + Academix — Operación y Seguridad&quot;&lt;/b&gt; (10 paneles + filtro log.level)&lt;br&gt;• Monitoreo de logins fallidos (IP real, correo, motivo) y trazabilidad por &lt;b&gt;correlation_id&lt;/b&gt;" vertex="1">
+          <mxGeometry x="1540" y="795" width="480" height="130" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="obs_ngx" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;Container: nginx:1.27-alpine (Puerto público TCP 0.0.0.0:443 con TLS 1.2/1.3)&lt;/b&gt;&lt;br&gt;• Reverse proxy HTTPS hacia http://kibana:5601 con cabeceras X-Real-IP / X-Forwarded-For&lt;br&gt;• Autenticación de usuarios gestionada por el login nativo de Kibana (X-Pack Security)" vertex="1">
+          <mxGeometry x="1540" y="965" width="480" height="85" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="obs_ca" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E1D5E7;strokeColor=#9673A6;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=8;" value="&lt;b&gt;Autoridad Certificadora (CA) de Beats — /opt/elk/certs/ca.crt&lt;/b&gt;&lt;br&gt;• Generada por Ansible (community.crypto) y extraída a &lt;b&gt;infra/ansible/.artifacts/elk-ca.crt&lt;/b&gt;&lt;br&gt;• Distribuida como Secret &lt;b&gt;filebeat-ca&lt;/b&gt; en GKE (yousac) y K3s (logging) y en VMs Academix" vertex="1">
+          <mxGeometry x="1540" y="1090" width="480" height="85" as="geometry"/>
+        </mxCell>
+
+        <!-- ================= ORTHOGONAL CONNECTORS ================= -->
+        <!-- Users -> GKE Ingress -->
+        <mxCell id="e_usr_gke" edge="1" parent="1" source="ext_users" target="gke_ing" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.45;exitY=1;entryX=0.25;entryY=0;" value="HTTPS :443">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- Users -> Vercel -->
+        <mxCell id="e_usr_ver" edge="1" parent="1" source="ext_users" target="ext_vercel" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.8;exitY=0;entryX=0.2;entryY=0;" value="HTTPS (QR / Check-in)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="348" y="62"/>
+              <mxPoint x="951" y="62"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Users -> Nginx Kibana -->
+        <mxCell id="e_usr_kib" edge="1" parent="1" source="ext_users" target="obs_ngx" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.85;exitY=1;entryX=1;entryY=0.5;" value="HTTPS :443 (Kibana)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="366" y="218"/>
+              <mxPoint x="2085" y="218"/>
+              <mxPoint x="2085" y="1008"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Vercel -> K3s Traefik Ingress -->
+        <mxCell id="e_ver_k3s" edge="1" parent="1" source="ext_vercel" target="k3s_ing" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.44;exitY=1;entryX=0.5;entryY=0;" value="HTTPS :443 (/api/certificates/verify · /api/reservations/checkin)">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- GHCR -> K3s & GKE -->
+        <mxCell id="e_ghcr_pull" edge="1" parent="1" source="ext_ghcr" target="k3s_box" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;strokeColor=#4C566A;fontSize=10;fontColor=#4C566A;labelBackgroundColor=#FFFFFF;endArrow=open;endFill=0;exitX=0.2;exitY=1;entryX=0.85;entryY=0;" value="imagePull (tags inmutables)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1612" y="242"/>
+              <mxPoint x="1272" y="242"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- GKE Ingress -> frontend & api-gateway -->
+        <mxCell id="e_ing_fe" edge="1" parent="1" source="gke_ing" target="gke_fe" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;fontSize=10;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.23;exitY=1;entryX=0.5;entryY=0;" value="/ ➔ :80">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_ing_gw" edge="1" parent="1" source="gke_ing" target="gke_gw" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;fontSize=10;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.77;exitY=1;entryX=0.5;entryY=0;" value="/api/* ➔ :8080">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- api-gateway -> academix-service -->
+        <mxCell id="e_gw_acad" edge="1" parent="1" source="gke_gw" target="gke_acad" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6C8EBF;strokeWidth=2;fontSize=10;fontStyle=1;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0.77;entryY=0;" value="gRPC :50055 (x-correlation-id)">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- academix-service -> identity-service -->
+        <mxCell id="e_acad_id" edge="1" parent="1" source="gke_acad" target="gke_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;fontSize=10;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.22;exitY=1;entryX=0.5;entryY=0;" value="gRPC GetPerfil (:50051)">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- academix-service -> redis (in clean center gap x=345) -->
+        <mxCell id="e_acad_redis" edge="1" parent="1" source="gke_acad" target="gke_redis" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#9673A6;strokeWidth=2;fontSize=10;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" value="TCP :6379">
+          <mxGeometry relative="1" y="15" as="geometry">
+            <Array as="points">
+              <mxPoint x="345" y="866"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- cloud-sql-proxy -> Cloud SQL (via corridor x=655) -->
+        <mxCell id="e_sql_cloud" edge="1" parent="1" source="gke_sqlproxy" target="ext_sql" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6C8EBF;strokeWidth=2;fontSize=10;fontStyle=1;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0.5;entryY=1;" value="TCP :3306 (IAM)">
+          <mxGeometry relative="1" y="-20" as="geometry">
+            <Array as="points">
+              <mxPoint x="655" y="952"/>
+              <mxPoint x="655" y="242"/>
+              <mxPoint x="630" y="242"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- academix-service -> K3s Traefik Ingress (CROSS-SYSTEM INTEGRATION in corridor x=705) -->
+        <mxCell id="e_acad_k3s" edge="1" parent="1" source="gke_acad" target="k3s_ing" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#B85450;strokeWidth=2;fontSize=10;fontStyle=1;fontColor=#B85450;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=1;exitY=0.45;entryX=0;entryY=0.5;" value="HTTPS /api/* + JWT HS256&lt;br&gt;(sub=carné + X-Correlation-Id)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="705" y="605"/>
+              <mxPoint x="705" y="369"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- K3s Traefik -> catalog, reservations, certificates -->
+        <mxCell id="e_k3s_cat" edge="1" parent="1" source="k3s_ing" target="k3s_cat" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;fontSize=10;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.23;exitY=1;entryX=0.5;entryY=0;" value="/api/catalog ➔ :3001">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_k3s_res" edge="1" parent="1" source="k3s_ing" target="k3s_res" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;fontSize=10;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.77;exitY=1;entryX=0.5;entryY=0;" value="/api/reservations ➔ :3002">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_k3s_cert" edge="1" parent="1" source="k3s_ing" target="k3s_cert" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;fontSize=10;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=1;entryY=0.25;" value="/api/certificates&lt;br&gt;➔ :3004">
+          <mxGeometry relative="1" x="0.65" as="geometry">
+            <Array as="points">
+              <mxPoint x="1333" y="369"/>
+              <mxPoint x="1333" y="738"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- reservations -> rabbitmq -->
+        <mxCell id="e_res_mq" edge="1" parent="1" source="k3s_res" target="k3s_mq" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D79B00;strokeWidth=2;fontSize=10;fontStyle=1;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.25;exitY=1;entryX=0.5;entryY=0;" value="AMQP :5672">
+          <mxGeometry relative="1" x="0.35" as="geometry">
+            <Array as="points">
+              <mxPoint x="1144" y="546"/>
+              <mxPoint x="928" y="546"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- rabbitmq -> worker -->
+        <mxCell id="e_mq_wrk" edge="1" parent="1" source="k3s_mq" target="k3s_wrk" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D79B00;strokeWidth=2;fontSize=10;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=1;exitY=0.68;entryX=0;entryY=0.68;" value="consume">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- rabbitmq -> certificates -->
+        <mxCell id="e_mq_cert" edge="1" parent="1" source="k3s_mq" target="k3s_cert" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D79B00;strokeWidth=2;fontSize=10;fontStyle=1;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.45;exitY=1;entryX=0.21;entryY=0;" value="asistencias.registradas">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- worker -> catalog gRPC -->
+        <mxCell id="e_wrk_cat" edge="1" parent="1" source="k3s_wrk" target="k3s_cat" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;fontSize=10;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0;exitY=0.22;entryX=1;entryY=0.5;" value="gRPC :50051">
+          <mxGeometry relative="1" x="0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="1065" y="597"/>
+              <mxPoint x="1065" y="480"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- services -> postgres -->
+        <mxCell id="e_cert_pg" edge="1" parent="1" source="k3s_cert" target="k3s_pg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6C8EBF;strokeWidth=2;fontSize=10;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" value="TCP :5432 (catalogo · reservas · certificados)">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- FILEBEAT LOGGING -> LOGSTASH :5044 (in clean corridor x=1380..1490) -->
+        <mxCell id="e_gke_fb_ls" edge="1" parent="1" source="gke_fb" target="obs_ls" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#82B366;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0;entryY=0.7;" value="Beats TLS :5044 (VPC interna — yousac-logs-* / audit-*)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="345" y="1310"/>
+              <mxPoint x="1455" y="1310"/>
+              <mxPoint x="1455" y="535"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="e_k3s_fb_ls" edge="1" parent="1" source="k3s_fb" target="obs_ls" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#82B366;strokeWidth=2;fontSize=10;fontStyle=1;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.3;" value="Beats TLS :5044&lt;br&gt;(IP pública — academix-logs-*)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1420" y="1175"/>
+              <mxPoint x="1420" y="485"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- INSIDE OBS-VM: Logstash -> ES <- Kibana <- Nginx -->
+        <mxCell id="e_ls_es" edge="1" parent="1" source="obs_ls" target="obs_es" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;strokeWidth=2;fontSize=10;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" value="HTTPS 127.0.0.1:9200 (logstash_writer)">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_kb_es" edge="1" parent="1" source="obs_kb" target="obs_es" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;strokeWidth=2;fontSize=10;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" value="HTTPS 127.0.0.1:9200 (kibana_system)">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_ngx_kb" edge="1" parent="1" source="obs_ngx" target="obs_kb" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;strokeWidth=2;fontSize=10;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" value="HTTP 127.0.0.1:5601">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
