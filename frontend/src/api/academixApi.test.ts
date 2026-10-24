@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { academixApi, normalizarErrorAcademix } from './academixApi';
+import { academixApi, normalizarErrorAcademix, titulosTalleresConocidos } from './academixApi';
 
 function respuesta(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
@@ -76,6 +76,13 @@ describe('academixApi', () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toMatch(/\/api\/academix\/talleres\?cursoCodigo=AED$/);
     expect(init.credentials).toBe('include');
+  });
+
+  it('listarTalleres recuerda los titulos para mostrarlos en Mis reservas', async () => {
+    const t = (id: string, titulo: string) => ({ eventoId: id, titulo });
+    fetchMock.mockResolvedValue(respuesta(200, { items: [t('evt-x', 'Taller de Git'), t('evt-y', 'Docker')] }));
+    await academixApi.listarTalleres('AED');
+    expect(titulosTalleresConocidos()).toMatchObject({ 'evt-x': 'Taller de Git', 'evt-y': 'Docker' });
   });
 
   it('listarTalleres acepta items vacios', async () => {

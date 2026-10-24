@@ -3,18 +3,14 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Award, Download, ExternalLink, ShieldAlert } from 'lucide-react';
 import { AppLayout } from '../layout/AppLayout';
 import { academixApi, AcademixError, CertificadoAcademix } from '../api/academixApi';
+import { AvisoAcademix } from '../components/academix/AvisoAcademix';
+import { BotonCopiar } from '../components/academix/BotonCopiar';
 import {
     esCertificadoRevocado,
-    etiquetaEstadoCertificado,
     puedeDescargarCertificadoPdf,
     resolverUrlVerificacion,
 } from '../utils/certificadosAcademix';
-
-function formatFecha(iso: string | undefined): string {
-    if (!iso) return '';
-    const fecha = new Date(iso);
-    return Number.isNaN(fecha.getTime()) ? iso : fecha.toLocaleDateString('es-GT');
-}
+import { etiquetaEstadoCertificado, formatearFecha, mensajeAcademix } from '../utils/academixUi';
 
 function dispararDescargaNavegador(blob: Blob, filename: string): void {
     const url = URL.createObjectURL(blob);
@@ -29,17 +25,6 @@ function dispararDescargaNavegador(blob: Blob, filename: string): void {
     } finally {
         setTimeout(() => URL.revokeObjectURL(url), 0);
     }
-}
-
-function mensajeErrorCarga(error: AcademixError): string {
-    if (error.kind === 'no_disponible') {
-        const espera = error.retryAfterSegundos ? ` Intenta de nuevo en ${error.retryAfterSegundos} s.` : '';
-        return `No se pudieron cargar tus certificaciones: Academix no está disponible en este momento.${espera}`;
-    }
-    if (error.kind === 'error') {
-        return 'No se pudieron cargar tus certificaciones en este momento.';
-    }
-    return error.message;
 }
 
 /**
@@ -87,18 +72,16 @@ export function MisCertificacionesAcademixPage() {
             dispararDescargaNavegador(res.blob, res.filename);
         } else {
             const msg =
-                res.error.kind === 'no_disponible'
-                    ? `Academix no está disponible para descargar el PDF.${
-                          res.error.retryAfterSegundos ? ` Intenta en ${res.error.retryAfterSegundos} s.` : ''
-                      }`
-                    : res.error.message;
+                res.error.kind === 'no_disponible' || res.error.kind === 'sin_carne'
+                    ? mensajeAcademix(res.error).texto
+                    : 'No pudimos descargar el PDF. Intenta de nuevo.';
             setErroresDescarga((prev) => ({ ...prev, [id]: msg }));
         }
         setDescargandoId(null);
     }
 
     return (
-        <AppLayout title="Mis certificaciones de Academix">
+        <AppLayout title="Mis certificados">
             <Link
                 to="/cuenta"
                 className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-brand-700"
@@ -107,53 +90,29 @@ export function MisCertificacionesAcademixPage() {
                 Volver a mi cuenta
             </Link>
 
-            <h2 className="text-xl font-bold text-brand-950">Mis certificaciones de Academix</h2>
-            <p className="mt-1 text-sm text-slate-500">
-                Diplomas y certificados de talleres que completaste en Academix
-            </p>
+            <h2 className="text-xl font-bold text-brand-950">Mis certificados</h2>
+            <p className="mt-1 text-sm text-slate-500">Los certificados de los talleres a los que asististe</p>
 
             <div className="mt-5 max-w-3xl space-y-3">
-                {cargando && <p className="text-sm text-slate-400">Cargando certificaciones…</p>}
+                {cargando && <p className="text-sm text-slate-400">Cargando certificados…</p>}
 
-                {!cargando && errorCarga?.kind === 'sin_carne' && (
-                    <div className="rounded-xl2 bg-amber-50 p-5 text-sm text-amber-800 shadow-sm ring-1 ring-amber-200">
-                        <p className="font-semibold">Necesitas registrar tu carné en tu perfil para consultar tus certificaciones.</p>
-                        <Link
-                            to="/cuenta"
-                            className="mt-2 inline-block font-bold text-brand-700 hover:underline"
-                        >
-                            Registrar mi carné
-                        </Link>
-                    </div>
-                )}
-
-                {!cargando && errorCarga && errorCarga.kind !== 'sin_carne' && (
-                    <div className="flex items-center justify-between gap-3 rounded-xl2 bg-white p-5 text-sm text-red-600 shadow-sm ring-1 ring-slate-100">
-                        <span>{mensajeErrorCarga(errorCarga)}</span>
-                        <button
-                            type="button"
-                            onClick={() => void cargar()}
-                            className="rounded-lg bg-brand-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-800"
-                        >
-                            Reintentar
-                        </button>
-                    </div>
-                )}
+                {!cargando && errorCarga && <AvisoAcademix error={errorCarga} onReintentar={() => void cargar()} />}
 
                 {!cargando && !errorCarga && items.length === 0 && (
                     <p className="rounded-xl2 bg-white p-6 text-center text-sm text-slate-400 shadow-sm ring-1 ring-slate-100">
-                        Aún no tienes certificaciones emitidas en Academix.
+                        Aún no tienes certificados. Se generan cuando registras tu asistencia a un taller.
                     </p>
                 )}
 
                 {!cargando &&
                     items.map((c) => {
-                        const estilo = etiquetaEstadoCertificado(c.estado);
+                        const estilo = etiquetaEstadoCertificado(c.estado, c.fechaExpiracion);
                         const revocado = esCertificadoRevocado(c);
                         const descargando = descargandoId === c.certificadoId;
                         const puedeDescargar = puedeDescargarCertificadoPdf(c, descargando);
                         const urlVerificacion = resolverUrlVerificacion(c);
                         const errorPdf = erroresDescarga[c.certificadoId];
+                        const codigo = c.codigoAutenticidad || c.codigoVerificacion;
 
                         return (
                             <div
@@ -167,18 +126,7 @@ export function MisCertificacionesAcademixPage() {
                                             <p className="text-sm font-bold text-brand-950">
                                                 {c.eventoNombre || c.eventoTitulo}
                                             </p>
-                                            {(c.curso || typeof c.creditos === 'number') && (
-                                                <p className="mt-0.5 text-xs text-slate-500">
-                                                    {[
-                                                        c.curso,
-                                                        typeof c.creditos === 'number'
-                                                            ? `${c.creditos} crédito${c.creditos !== 1 ? 's' : ''}`
-                                                            : '',
-                                                    ]
-                                                        .filter(Boolean)
-                                                        .join(' · ')}
-                                                </p>
-                                            )}
+                                            {c.curso && <p className="mt-0.5 text-xs text-slate-500">{c.curso}</p>}
                                         </div>
                                     </div>
                                     <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${estilo.clase}`}>
@@ -187,22 +135,18 @@ export function MisCertificacionesAcademixPage() {
                                 </div>
 
                                 <div className="mt-3 space-y-1 text-xs text-slate-500">
-                                    <p>
-                                        Fecha de emisión: {formatFecha(c.fechaEmision) || '—'}
-                                        {c.fechaExpiracion && ` · Expira: ${formatFecha(c.fechaExpiracion)}`}
-                                    </p>
-                                    <p>
-                                        Código de verificación:{' '}
-                                        <span className="font-mono font-semibold text-brand-950">
-                                            {c.codigoVerificacion || c.codigoAutenticidad}
-                                        </span>
+                                    <p>Emitido el {formatearFecha(c.fechaEmision) || '—'}</p>
+                                    <p className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                                        Código de autenticidad:{' '}
+                                        <span className="font-mono">{codigo}</span>
+                                        <BotonCopiar valor={codigo} etiqueta="código de autenticidad" />
                                     </p>
                                 </div>
 
                                 {revocado && (
                                     <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
                                         <ShieldAlert className="h-3.5 w-3.5 flex-shrink-0" />
-                                        Este certificado fue revocado; la descarga del PDF está deshabilitada.
+                                        Este certificado fue revocado y ya no se puede descargar.
                                     </p>
                                 )}
 
@@ -212,9 +156,9 @@ export function MisCertificacionesAcademixPage() {
                                             href={urlVerificacion}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline"
+                                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3.5 py-1.5 text-xs font-bold text-brand-700 hover:bg-slate-50"
                                         >
-                                            Verificar autenticidad
+                                            Verificar
                                             <ExternalLink className="h-3.5 w-3.5" />
                                         </a>
                                     ) : (
@@ -232,7 +176,7 @@ export function MisCertificacionesAcademixPage() {
                                     </button>
                                 </div>
 
-                                {errorPdf && <p className="mt-2 text-xs text-red-600">{errorPdf}</p>}
+                                {errorPdf && <p className="mt-2 text-xs text-amber-700">{errorPdf}</p>}
                             </div>
                         );
                     })}

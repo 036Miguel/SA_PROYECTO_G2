@@ -3,8 +3,10 @@
 Proyecto 3 — Software Avanzado, USAC. Este manual documenta el uso funcional de la plataforma **YoUSAC** desplegada en GCP, y del sistema aliado **Academix Pass & CertiHub** con el que se integra mediante federación.
 
 - **YoUSAC (plataforma principal):** `https://136.68.212.13.nip.io`
-- **Observabilidad (Grafana):** `https://136-111-80-205.nip.io/grafana/`
+- **Observabilidad de Métricas (Grafana):** `https://136-111-80-205.nip.io/grafana/`
+- **Observabilidad Centralizada de Logs y Auditoría (Kibana / Stack ELK):** `https://<OBS_VM_EXTERNAL_IP>/`
 - **Academix Pass & CertiHub:** `https://sa-practica-202101927.vercel.app/`
+- **Documentación Operativa Relacionada:** [Manual de Despliegue Completo (Fase 3 + Stack ELK)](Manual_Despliegue.md) · [Informe de Matriz SOLID y Trazabilidad](Informe_Matriz.md)
 
 YoUSAC distingue cuatro roles: **Estudiante**, **Catedrático**, **Auxiliar** y **Administrador**. Cada uno ve un menú lateral distinto según sus permisos (RBAC).
 
@@ -187,7 +189,27 @@ Portal público (sin necesidad de sesión) para verificar la autenticidad de un 
 
 El frontend de YoUSAC incluye un bloque **"Talleres y eventos de Academix"** dentro de cada clase (no federada) y un enlace **"Mis reservas de Academix"** en la página de Cuenta del Estudiante, pensados para mostrar talleres vinculados al curso sin salir de la plataforma.
 
-> **Limitación conocida (sin captura):** en el ambiente desplegado probado, ninguno de los dos puntos de integración se renderizó (ni el bloque de talleres en la clase, ni el enlace en Cuenta), pese a que el código del frontend los contempla sin condiciones bloqueantes evidentes. Se documenta como pendiente de verificación por el equipo — puede deberse a la conexión del `academix-service` con el backend de Academix Pass & CertiHub en este ambiente específico.
+> **Limitación conocida (sin captura):** en el ambiente desplegado probado inicialmente, ninguno de los dos puntos de integración se renderizó (ni el bloque de talleres en la clase, ni el enlace en Cuenta), pese a que el código del frontend los contempla sin condiciones bloqueantes evidentes. Se documenta como pendiente de verificación por el equipo — puede deberse a la conexión del `academix-service` con el backend de Academix Pass & CertiHub en este ambiente específico.
+
+### 5.5 Perfil de Cuenta (`/cuenta`), Mis Reservas (`/mis-reservas-academix`) y Billetera de Certificaciones (`/mis-certificaciones-academix`)
+
+![Perfil y Cuenta del Estudiante](../img/manual-uso/24-estudiante-cuenta-perfil.png)
+
+Dentro de la sección **Mi Cuenta (`/cuenta`)** y los flujos integrados con `academix-service` (Go gRPC `:50055`) y `certificates` (Python/FastAPI `:3004`), el Estudiante dispone de las siguientes capacidades nativas:
+
+1. **Registro de Carné Universitario (`RF-065`):**
+   - Para solicitar reservas en Academix desde YoUSAC, el estudiante debe tener su número de carné configurado en `perfil_estudiante.carnet` desde la página **Mi Cuenta (`/cuenta`)**.
+   - Si intenta reservar sin carné registrado, el sistema responde `422 Unprocessable Entity` e invita al estudiante a completarlo en `/cuenta`.
+2. **Reserva en un clic y Seguimiento (`RF-066`, `RF-067`, `RF-068`):**
+   - Desde la vista de detalle de curso (`/catalogo/curso/:cursoId`) o de clase propia (`/clase/:claseId`), el bloque **Talleres y eventos de Academix** muestra los talleres cuyo `curso_codigo` coincide con el código del curso (`MADISC`, `AED`, `POO`, `BD1`, `SO1`, `RC1`).
+   - Al pulsar **Reservar cupo**, el sistema envía una cabecera `Idempotency-Key` y firma un JWT efímero `HS256` (`sub = carné`), encolando la orden en RabbitMQ (`reservas.solicitudes`) y devolviendo un `trackingId` en estado `pendiente`.
+   - La interfaz consulta automáticamente el estado hasta mostrar el ticket confirmado (`ticketId` + `codigoValidacion`) o el motivo de rechazo; todas las solicitudes pueden consultarse en **Mis Reservas de Academix (`/mis-reservas-academix`)** con sus estados `pendiente`, `confirmada`, `rechazada` o `asistida`.
+3. **Check-in de Personal y Emisión en CertiHub (`RF-070`, `RF-071`):**
+   - Durante el evento, el personal valida el `ticketId` y `codigoValidacion` en la vista de check-in (`POST /api/reservations/checkin` con `X-Staff-Key`).
+   - Mediante el patrón **Outbox Transaccional** en PostgreSQL y la cola durable `asistencias.registradas` en RabbitMQ, el microservicio `certificates` emite el diploma digital en `≤ 10 s` únicamente para reservas con asistencia comprobada.
+4. **Billetera de Certificaciones y Descarga de Diploma PDF (`RF-072`, `RF-073`, `RF-074`):**
+   - En **Billetera de Certificaciones (`/mis-certificaciones-academix`)**, el estudiante visualiza todos sus diplomas emitidos por CertiHub con `diplomaId` (`ACX-AAAA-DIP-NNNNN`), título del taller, curso asociado, créditos, fechas de emisión/expiración, código de autenticidad (`XXXX-XXXX-XXXX-XXXX`) y estado (`valido`, `revocado` o `expirado`).
+   - Al pulsar **Descargar PDF**, YoUSAC transmite el archivo en tiempo real (`GET /api/academix/certificados/:certificadoId/pdf` vía gRPC Server-Streaming desde `academix-service`), generado con `ReportLab` e incluyendo firma `HMAC-SHA256` y **código QR** hacia el portal público de verificación (`https://sa-practica-202101927.vercel.app/?codigo=<codigo>`).
 
 ---
 
@@ -208,6 +230,17 @@ Métricas de los pods de Kubernetes del clúster: pods por fase (Failed/Pending/
 ![Dashboard Negocio y Colas](../img/manual-uso/28c-grafana-dashboard-negocio-colas.png)
 
 Métricas de negocio del flujo de reservas: tickets emitidos por segundo, resultado por estado (confirmada/rechazada), tickets en el rango del tablero y longitud de la cola de mensajería.
+
+### 6.3 Observabilidad Centralizada de Logs y Auditoría (Stack ELK / Kibana)
+
+Además de las métricas en Grafana, la Fase 3 incorpora una instancia dedicada **`obs-vm`** (`e2-standard-2`) que ejecuta **Elasticsearch 8.15.0**, **Logstash 8.15.0** (`:5044` TLS) y **Kibana 8.15.0** detrás de **Nginx (`:443` TLS + Basic Auth)**, recolectando los logs de todos los pods de GKE Autopilot (`yousac`), K3s (`academix`) y VMs mediante **Filebeat 8.15.0**:
+
+- **Dashboard *"YoUSAC + Academix — Operación y Seguridad"*:**
+  - **Filtro interactivo por severidad (`log.level`):** permite filtrar en tiempo real eventos `INFO`, `WARN` y `ERROR`.
+  - **Panel de Intentos de Acceso No Autorizados (`RF-077`, `RF-078`):** grafica y tabula intentos de login fallidos (`login_failed`), accesos denegados (`access_denied` 401/403) y rechazos de llaves de integración (`integration_token_rejected`, `staff_key_rejected`) detallando IP real del cliente (`source.ip`), correo (`user.email`) y motivo (`event.reason`).
+  - **Rastreo Distribuido por `correlation_id` (`RF-079`):** al buscar el `correlation_id` de una reserva en **Discover**, se visualiza la traza completa cruzando `api-gateway` → `academix-service` → `reservations` → `worker` → `certificates`.
+  - **Políticas de Retención ILM (`RNF-41`):** rotación y purga automática a los **7 días** para índices operativos (`yousac-logs-*`, `academix-logs-*`) y a los **30 días** para el índice de auditoría (`audit-*`).
+  - Para los procedimientos detallados de aprovisionamiento con Terraform, configuración con Ansible y verificación del Stack ELK, consulte el [Manual de Despliegue Completo](Manual_Despliegue.md).
 
 ---
 
