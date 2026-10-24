@@ -19,5 +19,16 @@ federation_peer_url: "{{ lookup('env', 'FEDERATION_PEER_URL') }}"
 # Puerto gRPC de academix-service (Deployment, Service y ACADEMIX_SERVICE_URL).
 academix_port: 50055
 
+# Logs hacia ELK (opcional): solo se despliega Filebeat si llegan ambos valores.
+# ELK_CA_CERT es el PEM del CA (no es secreto); ELK_LOGSTASH_HOST la IP interna
+# de obs-vm (se conecta por IP con verificacion TLS completa).
+elk_ca_cert: "{{ lookup('env', 'ELK_CA_CERT') }}"
+elk_logstash_host: "{{ lookup('env', 'ELK_LOGSTASH_HOST') }}"
+filebeat_enabled: "{{ (elk_ca_cert | length > 0) and (elk_logstash_host | length > 0) }}"
+# Debe coincidir con elk_version del rol elk.
+filebeat_version: "8.15.3"
+filebeat_service_system: yousac
+filebeat_service_environment: prod
+
 # Tiempo maximo de espera de cada Deployment (segundos).
 rollout_timeout: 600
