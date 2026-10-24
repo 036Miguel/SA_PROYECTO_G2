@@ -1,0 +1,71 @@
+# Gestionado por Ansible (rol elk). No editar a mano.
+# Los secretos se leen de .env (modo 0600), nunca van en este archivo.
+name: elk
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:{{ elk_version }}
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "true"
+      xpack.security.http.ssl.key: /usr/share/elasticsearch/config/certs/server.key
+      xpack.security.http.ssl.certificate: /usr/share/elasticsearch/config/certs/server.crt
+      xpack.security.http.ssl.certificate_authorities: /usr/share/elasticsearch/config/certs/ca.crt
+      ES_JAVA_OPTS: "{{ es_java_opts }}"
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+      - {{ elk_certs_dir }}:/usr/share/elasticsearch/config/certs:ro
+    ports:
+      - "127.0.0.1:9200:9200"
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:{{ elk_version }}
+    restart: unless-stopped
+    depends_on:
+      - elasticsearch
+    environment:
+      LS_JAVA_OPTS: "{{ ls_java_opts }}"
+      LOGSTASH_WRITER_PASSWORD: ${LOGSTASH_WRITER_PASSWORD}
+    volumes:
+      - {{ elk_dir }}/pipeline:/usr/share/logstash/pipeline:ro
+      - {{ elk_certs_dir }}:/usr/share/logstash/certs:ro
+    ports:
+      - "0.0.0.0:{{ logstash_beats_port }}:5044"
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:{{ elk_version }}
+    restart: unless-stopped
+    depends_on:
+      - elasticsearch
+    environment:
+      ELASTICSEARCH_HOSTS: https://elasticsearch:9200
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: ${KIBANA_SYSTEM_PASSWORD}
+      ELASTICSEARCH_SSL_CERTIFICATEAUTHORITIES: /usr/share/kibana/config/certs/ca.crt
+      SERVER_PUBLICBASEURL: https://{{ obs_vm_external_ip }}
+    volumes:
+      - {{ elk_certs_dir }}:/usr/share/kibana/config/certs:ro
+    ports:
+      - "127.0.0.1:5601:5601"
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      - kibana
+    volumes:
+      - {{ elk_dir }}/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - {{ elk_dir }}/nginx/tls.crt:/etc/nginx/tls/tls.crt:ro
+      - {{ elk_dir }}/nginx/tls.key:/etc/nginx/tls/tls.key:ro
+    ports:
+      - "443:443"
+
+volumes:
+  esdata:

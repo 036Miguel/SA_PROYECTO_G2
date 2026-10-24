@@ -127,6 +127,14 @@ func TestMapeoDeErrores(t *testing.T) {
 			_, err := e.cliente.ListarCertificados(ctx, &pb.UsuarioRequest{UsuarioId: 7})
 			return err
 		}, codes.Internal},
+		{"cancelado por el cliente", context.Canceled, func(e *entorno, ctx context.Context) error {
+			_, err := e.cliente.ListarCertificados(ctx, &pb.UsuarioRequest{UsuarioId: 7})
+			return err
+		}, codes.Canceled},
+		{"deadline", context.DeadlineExceeded, func(e *entorno, ctx context.Context) error {
+			_, err := e.cliente.ListarCertificados(ctx, &pb.UsuarioRequest{UsuarioId: 7})
+			return err
+		}, codes.DeadlineExceeded},
 		{"error desconocido", errors.New("boom"), func(e *entorno, ctx context.Context) error {
 			_, err := e.cliente.ListarCertificados(ctx, &pb.UsuarioRequest{UsuarioId: 7})
 			return err
@@ -267,6 +275,35 @@ func TestDescargarCertificado_StreamCompletoYEnOrden(t *testing.T) {
 	}
 	if fragmentos != 4 || !bytes.Equal(got.Bytes(), pdf) {
 		t.Fatalf("fragmentos=%d, bytes iguales=%v", fragmentos, bytes.Equal(got.Bytes(), pdf))
+	}
+}
+
+// Un corte a mitad del PDF entrega los fragmentos ya enviados y cierra con
+// UNAVAILABLE (R3-pdf-interrupted-untested).
+func TestDescargarCertificado_CorteAMitad(t *testing.T) {
+	e := iniciar(t)
+	e.academix.PDF = make([]byte, chunkSize+100)
+	e.academix.PDFErr = errors.New("conexion reiniciada")
+	e.academix.ContentType = "application/pdf"
+
+	stream, err := e.cliente.DescargarCertificado(ctxRPC(t), &pb.DescargarCertificadoRequest{UsuarioId: 7, CertificadoId: "c-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	recibidos, fragmentos := 0, 0
+	for {
+		f, err := stream.Recv()
+		if err != nil {
+			if codigo(err) != codes.Unavailable {
+				t.Fatalf("esperado UNAVAILABLE terminal, obtenido %v", err)
+			}
+			break
+		}
+		fragmentos++
+		recibidos += len(f.GetDatos())
+	}
+	if fragmentos == 0 || recibidos != chunkSize+100 {
+		t.Fatalf("fragmentos=%d bytes=%d, esperados los %d previos al corte", fragmentos, recibidos, chunkSize+100)
 	}
 }
 

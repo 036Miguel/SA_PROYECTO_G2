@@ -1,0 +1,213 @@
+<mxfile host="65bd71144e">
+  <diagram name="Flujo de Aprovisionamiento y Despliegue Fase 3" id="fase3-flujo-despliegue">
+    <mxGraphModel dx="1880" dy="1200" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1880" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- TITLE -->
+        <mxCell id="title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=22;fontStyle=1;fontColor=#1F2430;" value="Flujo de Aprovisionamiento y Despliegue (Fase 3) — Terraform, Ansible ELK, Academix K3s y YoUSAC GKE" vertex="1">
+          <mxGeometry x="40" y="18" width="1800" height="36" as="geometry"/>
+        </mxCell>
+
+        <!-- SWIMLANE COLUMNS -->
+        <mxCell id="col1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#82B366;dashed=1;strokeWidth=2;verticalAlign=top;fontSize=13;fontStyle=1;fontColor=#1F2430;spacingTop=6;" value="1. Terraform — Infraestructura obs-vm (GCP)" vertex="1">
+          <mxGeometry x="40" y="75" width="420" height="1080" as="geometry"/>
+        </mxCell>
+        <mxCell id="col2" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#82B366;dashed=1;strokeWidth=2;verticalAlign=top;fontSize=13;fontStyle=1;fontColor=#1F2430;spacingTop=6;" value="2. Ansible — Stack ELK y Filebeat VMs (observability.yml)" vertex="1">
+          <mxGeometry x="490" y="75" width="440" height="1080" as="geometry"/>
+        </mxCell>
+        <mxCell id="col3" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#82B366;dashed=1;strokeWidth=2;verticalAlign=top;fontSize=13;fontStyle=1;fontColor=#1F2430;spacingTop=6;" value="3. Clúster K3s — Academix + CertiHub + Logging" vertex="1">
+          <mxGeometry x="965" y="75" width="430" height="1080" as="geometry"/>
+        </mxCell>
+        <mxCell id="col4" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#82B366;dashed=1;strokeWidth=2;verticalAlign=top;fontSize=13;fontStyle=1;fontColor=#1F2430;spacingTop=6;" value="4. GKE Autopilot — YoUSAC + academix-service + Filebeat" vertex="1">
+          <mxGeometry x="1425" y="75" width="415" height="1080" as="geometry"/>
+        </mxCell>
+
+        <!-- ================= COLUMN 1 STEPS (TERRAFORM) ================= -->
+        <mxCell id="tf1" parent="1" style="rounded=1;arcSize=15;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=10;" value="&lt;b&gt;1.1 Inicialización y Plan (infra/terraform/obs-vm.tf)&lt;/b&gt;&lt;br&gt;• &lt;code&gt;terraform init &amp;amp;&amp;amp; terraform validate&lt;/code&gt;&lt;br&gt;• Variables: &lt;code&gt;obs_ssh_public_key&lt;/code&gt; y &lt;code&gt;academix_log_source_ranges&lt;/code&gt; (IPs /32 de vm-production-k3s y vm-development)" vertex="1">
+          <mxGeometry x="62" y="130" width="375" height="90" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="tf2" parent="1" style="rounded=1;arcSize=15;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=10;" value="&lt;b&gt;1.2 Reserva de IP Estática y Creación de obs-vm&lt;/b&gt;&lt;br&gt;• &lt;code&gt;google_compute_address.obs&lt;/code&gt; (yousac-obs-vm-ip)&lt;br&gt;• &lt;code&gt;google_compute_instance.obs&lt;/code&gt; (e2-standard-2 · 2 vCPU · 8 GB RAM · disco 50 GB pd-balanced · Ubuntu 22.04 LTS)&lt;br&gt;• Subred pública &lt;code&gt;10.20.0.0/20&lt;/code&gt; · network tag &lt;code&gt;obs-vm&lt;/code&gt;" vertex="1">
+          <mxGeometry x="62" y="265" width="375" height="105" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="tf3" parent="1" style="rounded=1;arcSize=15;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=10;" value="&lt;b&gt;1.3 Reglas de Firewall de Mínimo Privilegio&lt;/b&gt;&lt;br&gt;• &lt;code&gt;yousac-obs-allow-logstash&lt;/code&gt;: TCP 5044 desde &lt;code&gt;cluster_ipv4_cidr&lt;/code&gt; (pods GKE) + &lt;code&gt;academix_log_source_ranges&lt;/code&gt;&lt;br&gt;• &lt;code&gt;yousac-obs-allow-kibana&lt;/code&gt;: TCP 443 · &lt;code&gt;allow-ssh&lt;/code&gt;: TCP 22&lt;br&gt;• Sin reglas para 9200 ni 5601" vertex="1">
+          <mxGeometry x="62" y="415" width="375" height="105" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="tf4" parent="1" style="rounded=1;arcSize=15;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;strokeWidth=2;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=10;" value="&lt;b&gt;1.4 Salidas de Terraform (terraform output)&lt;/b&gt;&lt;br&gt;• &lt;code&gt;obs_vm_external_ip&lt;/code&gt; (para Ansible SSH y Filebeat de K3s/VMs)&lt;br&gt;• &lt;code&gt;obs_vm_internal_ip&lt;/code&gt; (para Filebeat de GKE Autopilot en VPC)&lt;br&gt;• &lt;code&gt;obs_vm_name = obs-vm&lt;/code&gt;" vertex="1">
+          <mxGeometry x="62" y="565" width="375" height="90" as="geometry"/>
+        </mxCell>
+
+        <!-- ================= COLUMN 2 STEPS (ANSIBLE ELK) ================= -->
+        <mxCell id="an1" parent="1" style="rounded=1;arcSize=15;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=10;" value="&lt;b&gt;2.1 Inventario y Variables de Entorno (Controlador)&lt;/b&gt;&lt;br&gt;• Configura &lt;code&gt;infra/ansible/inventory/observability.ini&lt;/code&gt; ([observability] y [log_sources])&lt;br&gt;• Exporta &lt;code&gt;ELASTIC_PASSWORD&lt;/code&gt;, &lt;code&gt;KIBANA_SYSTEM_PASSWORD&lt;/code&gt; y &lt;code&gt;LOGSTASH_WRITER_PASSWORD&lt;/code&gt;" vertex="1">
+          <mxGeometry x="515" y="130" width="390" height="95" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="an2" parent="1" style="rounded=1;arcSize=15;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=10;" value="&lt;b&gt;2.2 Rol elk: Motor Docker, Kernel y Certificados X.509&lt;/b&gt;&lt;br&gt;• Instala Docker Engine + plugin Compose · &lt;code&gt;vm.max_map_count=262144&lt;/code&gt;&lt;br&gt;• Genera CA (&lt;code&gt;ca.crt&lt;/code&gt;) y par de Logstash (&lt;code&gt;logstash.crt&lt;/code&gt; + &lt;code&gt;logstash.key&lt;/code&gt; en formato &lt;b&gt;PKCS#8&lt;/b&gt;) con SANs de IP interna y pública" vertex="1">
+          <mxGeometry x="515" y="265" width="390" height="100" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="an3" parent="1" style="rounded=1;arcSize=15;whiteSpace=wrap;html=1;fillColor=#E1D5E7;strokeColor=#9673A6;strokeWidth=2;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=10;" value="&lt;b&gt;2.3 Extracción de CA a Controlador (fetch)&lt;/b&gt;&lt;br&gt;• Descarga &lt;code&gt;/opt/elk/certs/ca.crt&lt;/code&gt; hacia &lt;code&gt;infra/ansible/.artifacts/elk-ca.crt&lt;/code&gt;&lt;br&gt;• Insume el mismo CA a las VMs, a K3s y a GKE Autopilot" vertex="1">
+          <mxGeometry x="515" y="405" width="390" height="80" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="an4" parent="1" style="rounded=1;arcSize=15;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=10;" value="&lt;b&gt;2.4 Despliegue de Compose (/opt/elk) y Bootstrap API&lt;/b&gt;&lt;br&gt;• Levanta Elasticsearch 8.15.3 (:9200 local), Logstash (:5044 TLS), Kibana (:5601 local) y Nginx (:443 TLS)&lt;br&gt;• Configura password de &lt;code&gt;kibana_system&lt;/code&gt;, políticas ILM (&lt;code&gt;logs-7d&lt;/code&gt;, &lt;code&gt;audit-30d&lt;/code&gt;), templates (0 réplicas) y usuario &lt;code&gt;logstash_writer&lt;/code&gt;" vertex="1">
+          <mxGeometry x="515" y="525" width="390" height="110" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="an5" parent="1" style="rounded=1;arcSize=15;whiteSpace=wrap;html=1;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=10;" value="&lt;b&gt;2.5 Importación de Kibana (.ndjson) + Rol filebeat en VMs&lt;/b&gt;&lt;br&gt;• &lt;code&gt;POST /api/saved_objects/_import?overwrite=true&lt;/code&gt; con &lt;code&gt;saved-objects.ndjson&lt;/code&gt; (4 Data Views + Dashboard 10 paneles)&lt;br&gt;• Play 2 (&lt;code&gt;log_sources&lt;/code&gt;): instala Filebeat 8.15.3 systemd en VMs de Academix enviando a &lt;code&gt;obs_vm_external_ip:5044&lt;/code&gt;" vertex="1">
+          <mxGeometry x="515" y="675" width="390" height="105" as="geometry"/>
+        </mxCell>
+
+        <!-- ================= COLUMN 3 STEPS (ACADEMIX K3S) ================= -->
+        <mxCell id="k3s1" parent="1" style="rounded=1;arcSize=15;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=10;" value="&lt;b&gt;3.1 CI/CD Academix (practica-10-pipeline.yml)&lt;/b&gt;&lt;br&gt;• Ejecuta suites Node (&lt;code&gt;catalog&lt;/code&gt;, &lt;code&gt;reservations&lt;/code&gt;, &lt;code&gt;worker&lt;/code&gt;) + job Python &lt;code&gt;test-certificates&lt;/code&gt; (&lt;code&gt;pytest -q&lt;/code&gt;)&lt;br&gt;• Publica las 4 imágenes versionadas en &lt;code&gt;ghcr.io&lt;/code&gt;" vertex="1">
+          <mxGeometry x="990" y="130" width="380" height="95" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="k3s2" parent="1" style="rounded=1;arcSize=15;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;strokeWidth=2;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=10;" value="&lt;b&gt;3.2 Despliegue de Servicios K3s (scripts/deploy-prod.sh)&lt;/b&gt;&lt;br&gt;• Crea Secret &lt;code&gt;academix-secrets&lt;/code&gt; con &lt;code&gt;INTEGRATION_JWT_SECRET&lt;/code&gt;, &lt;code&gt;CERT_SIGNING_SECRET&lt;/code&gt; y &lt;code&gt;STAFF_API_KEY&lt;/code&gt;&lt;br&gt;• Aplica &lt;code&gt;65-certificates.yaml&lt;/code&gt; (FastAPI :3004) y &lt;code&gt;70-ingress.yaml&lt;/code&gt; (ruta &lt;code&gt;/api/certificates&lt;/code&gt; con middleware &lt;code&gt;strip-certificates&lt;/code&gt;)" vertex="1">
+          <mxGeometry x="990" y="265" width="380" height="110" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="k3s3" parent="1" style="rounded=1;arcSize=15;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=10;" value="&lt;b&gt;3.3 Migraciones SQL, Seed y Certificados TLS&lt;/b&gt;&lt;br&gt;• Espera &lt;code&gt;SELECT curso_codigo FROM catalogo.evento LIMIT 1&lt;/code&gt;&lt;br&gt;• Carga &lt;code&gt;seed.sql&lt;/code&gt; idempotente (cursos &lt;code&gt;MADISC, AED, POO, BD1, SO1, RC1&lt;/code&gt;)&lt;br&gt;• Verifica &lt;code&gt;certificate/academix-tls&lt;/code&gt; Ready y smoke test &lt;code&gt;/api/catalog/eventos&lt;/code&gt;" vertex="1">
+          <mxGeometry x="990" y="415" width="380" height="100" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="k3s4" parent="1" style="rounded=1;arcSize=15;whiteSpace=wrap;html=1;fillColor=#D5E8D4;strokeColor=#82B366;strokeWidth=2;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=10;" value="&lt;b&gt;3.4 Despliegue de Filebeat K3s (scripts/deploy-logging.sh)&lt;/b&gt;&lt;br&gt;• Recibe &lt;code&gt;LOGSTASH_HOST=&amp;lt;obs_vm_external_ip&amp;gt;&lt;/code&gt; y &lt;code&gt;ELK_CA_CERT_FILE=infra/ansible/.artifacts/elk-ca.crt&lt;/code&gt;&lt;br&gt;• Crea namespace &lt;code&gt;logging&lt;/code&gt;, Secret &lt;code&gt;filebeat-ca&lt;/code&gt;, RBAC, ConfigMap y DaemonSet con anotación &lt;code&gt;checksum/config&lt;/code&gt;" vertex="1">
+          <mxGeometry x="990" y="555" width="380" height="110" as="geometry"/>
+        </mxCell>
+
+        <!-- ================= COLUMN 4 STEPS (YOUSAC GKE AUTOPILOT) ================= -->
+        <mxCell id="gke1" parent="1" style="rounded=1;arcSize=15;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2430;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=10;" value="&lt;b&gt;4.1 CI/CD YoUSAC (.github/workflows/ci-cd.yml)&lt;/b&gt;&lt;br&gt;• Jobs de prueba en paralelo: &lt;code&gt;test-academix-service&lt;/code&gt; (Go 1.24), &lt;code&gt;test-api-gateway&lt;/code&gt;, &lt;code&gt;test-frontend&lt;/code&gt; + 4 servicios core&lt;br&gt;• Matriz &lt;code&gt;build-and-push&lt;/code&gt; publica las 7 imágenes en &lt;code&gt;ghcr.io&lt;/code&gt;" vertex="1">
+          <mxGeometry x="1448" y="130" width="370" height="95" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="gke2" parent="1" style="rounded=1;arcSize=15;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=10;" value="&lt;b&gt;4.2 Configuración y Secretos en GKE (rol yousac_app)&lt;/b&gt;&lt;br&gt;• ConfigMap &lt;code&gt;app-config&lt;/code&gt;: &lt;code&gt;ACADEMIX_SERVICE_URL=academix-service:50055&lt;/code&gt;, &lt;code&gt;TRUST_PROXY_HOPS=&quot;2&quot;&lt;/code&gt;, &lt;code&gt;SERVICE_ENV=&quot;prod&quot;&lt;/code&gt;&lt;br&gt;• Crea Secret &lt;code&gt;academix-secrets&lt;/code&gt; (&lt;code&gt;ACADEMIX_BASE_URL&lt;/code&gt; y &lt;code&gt;ACADEMIX_JWT_SECRET&lt;/code&gt; = &lt;code&gt;INTEGRATION_JWT_SECRET&lt;/code&gt;)" vertex="1">
+          <mxGeometry x="1448" y="265" width="370" height="115" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="gke3" parent="1" style="rounded=1;arcSize=15;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;strokeWidth=2;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=10;" value="&lt;b&gt;4.3 Despliegue de academix-service (08-academix-service.yaml.j2)&lt;/b&gt;&lt;br&gt;• Deployment 2 réplicas + Service ClusterIP :50055 en &lt;code&gt;ns: yousac&lt;/code&gt;&lt;br&gt;• Probes gRPC nativos · Anotación &lt;code&gt;checksum/academix-secrets&lt;/code&gt; para rotación de secretos sin cambiar tag" vertex="1">
+          <mxGeometry x="1448" y="420" width="370" height="100" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="gke4" parent="1" style="rounded=1;arcSize=15;whiteSpace=wrap;html=1;fillColor=#D5E8D4;strokeColor=#82B366;strokeWidth=2;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=10;" value="&lt;b&gt;4.4 Despliegue de Filebeat GKE (11-filebeat.yaml.j2)&lt;/b&gt;&lt;br&gt;• Inyecta &lt;code&gt;ELK_CA_CERT&lt;/code&gt; (de &lt;code&gt;elk-ca.crt&lt;/code&gt;) y &lt;code&gt;ELK_LOGSTASH_HOST=&amp;lt;obs_vm_internal_ip&amp;gt;&lt;/code&gt;&lt;br&gt;• DaemonSet sin privilegios en &lt;code&gt;ns: yousac&lt;/code&gt; leyendo &lt;code&gt;/var/log/containers/*_yousac_*.log&lt;/code&gt;" vertex="1">
+          <mxGeometry x="1448" y="560" width="370" height="105" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="gke5" parent="1" style="rounded=1;arcSize=15;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;strokeWidth=2;fontSize=11;fontColor=#1F2430;align=left;spacingLeft=10;" value="&lt;b&gt;4.5 Verificación Integral de Producción (Smoke Tests E2E)&lt;/b&gt;&lt;br&gt;• &lt;code&gt;GET /api/academix/talleres?cursoCodigo=AED&lt;/code&gt; ➔ 200 OK&lt;br&gt;• Flujo completo: Reserva 202 ➔ Worker Ticket ➔ Check-in 200 ➔ Certificado PDF + Verificación QR 200&lt;br&gt;• Kibana (:443): eventos en &lt;code&gt;yousac-logs-*&lt;/code&gt;, &lt;code&gt;academix-logs-*&lt;/code&gt; y &lt;code&gt;audit-*&lt;/code&gt; correlacionados por &lt;code&gt;correlation_id&lt;/code&gt;" vertex="1">
+          <mxGeometry x="1448" y="840" width="370" height="125" as="geometry"/>
+        </mxCell>
+
+        <!-- ================= FLOW ARROWS ================= -->
+        <!-- Col 1 internal -->
+        <mxCell id="f_tf1_2" edge="1" parent="1" source="tf1" target="tf2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;" value="terraform apply">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="f_tf2_3" edge="1" parent="1" source="tf2" target="tf3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;strokeWidth=2;endArrow=block;endFill=1;" value="">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="f_tf3_4" edge="1" parent="1" source="tf3" target="tf4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;strokeWidth=2;endArrow=block;endFill=1;" value="">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- Col 1 -> Col 2 -->
+        <mxCell id="f_tf4_an1" edge="1" parent="1" source="tf4" target="an1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D79B00;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontStyle=1;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" value="IPs de obs-vm">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="475" y="610"/>
+              <mxPoint x="475" y="178"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Col 2 internal -->
+        <mxCell id="f_an1_2" edge="1" parent="1" source="an1" target="an2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;" value="ansible-playbook observability.yml">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="f_an2_3" edge="1" parent="1" source="an2" target="an3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;strokeWidth=2;endArrow=block;endFill=1;" value="">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="f_an3_4" edge="1" parent="1" source="an3" target="an4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;strokeWidth=2;endArrow=block;endFill=1;" value="">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="f_an4_5" edge="1" parent="1" source="an4" target="an5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;strokeWidth=2;endArrow=block;endFill=1;" value="">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- Col 2 (CA cert + IP) -> Col 3 (K3s Filebeat) & Col 4 (GKE Filebeat) via clean corridors -->
+        <mxCell id="f_an3_k3s4" edge="1" parent="1" source="an3" target="k3s4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#9673A6;strokeWidth=2;dashed=1;endArrow=block;endFill=1;fontSize=10;fontStyle=1;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.35;entryX=0;entryY=0.35;" value="elk-ca.crt + obs_vm_external_ip">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="945" y="433"/>
+              <mxPoint x="945" y="594"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="f_an3_gke4" edge="1" parent="1" source="an3" target="gke4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#9673A6;strokeWidth=2;dashed=1;endArrow=block;endFill=1;fontSize=10;fontStyle=1;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.75;entryX=0;entryY=0.75;" value="elk-ca.crt + obs_vm_internal_ip (VPC)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="945" y="465"/>
+              <mxPoint x="945" y="725"/>
+              <mxPoint x="1410" y="725"/>
+              <mxPoint x="1410" y="639"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Col 3 internal -->
+        <mxCell id="f_k3s1_2" edge="1" parent="1" source="k3s1" target="k3s2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;strokeWidth=2;endArrow=block;endFill=1;" value="">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="f_k3s2_3" edge="1" parent="1" source="k3s2" target="k3s3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;strokeWidth=2;endArrow=block;endFill=1;" value="">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="f_k3s3_4" edge="1" parent="1" source="k3s3" target="k3s4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;strokeWidth=2;endArrow=block;endFill=1;" value="">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- Col 3 (Academix URL & shared JWT secret) -> Col 4 (GKE Config/Secrets) -->
+        <mxCell id="f_k3s3_gke2" edge="1" parent="1" source="k3s3" target="gke2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6C8EBF;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontStyle=1;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.3;entryX=0;entryY=0.5;" value="ACADEMIX_BASE_URL + JWT Secret">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1410" y="445"/>
+              <mxPoint x="1410" y="322"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Col 4 internal -->
+        <mxCell id="f_gke1_2" edge="1" parent="1" source="gke1" target="gke2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;strokeWidth=2;endArrow=block;endFill=1;" value="">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="f_gke2_3" edge="1" parent="1" source="gke2" target="gke3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;strokeWidth=2;endArrow=block;endFill=1;" value="">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="f_gke3_4" edge="1" parent="1" source="gke3" target="gke4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;strokeWidth=2;endArrow=block;endFill=1;" value="">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="f_gke4_5" edge="1" parent="1" source="gke4" target="gke5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F2430;strokeWidth=2;endArrow=block;endFill=1;" value="">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- Convergence of Col 2 & Col 3 into Final Verification (gke5) -->
+        <mxCell id="f_an5_gke5" edge="1" parent="1" source="an5" target="gke5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#82B366;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0;entryY=0.7;" value="Stack ELK + Kibana :443 listos">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="710" y="928"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f_k3s4_gke5" edge="1" parent="1" source="k3s4" target="gke5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#82B366;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#1F2430;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0;entryY=0.35;" value="K3s + Filebeat listos">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1180" y="884"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

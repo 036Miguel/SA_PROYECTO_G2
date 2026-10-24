@@ -10,6 +10,17 @@ import { JwtService } from '../utils/jwtService';
 import { IUsuarioRepository } from '../repositories/usuarioRepository';
 import { IUsuarioResolverRepository } from '../repositories/usuarioResolverRepository';
 import { IPreferenciaRepository } from '../repositories/preferenciaRepository';
+import { logger } from '../logging/logger';
+
+// x-correlation-id lo fija el gateway; si no llega, simplemente no se incluye en los logs.
+function correlationIdDe(call: grpc.ServerUnaryCall<any, any>): string | undefined {
+  try {
+    const valor = call.metadata.get('x-correlation-id')[0];
+    return valor ? String(valor) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const PROTO_PATH = path.resolve(__dirname, '../../../../proto/identity.proto');
 
@@ -63,6 +74,7 @@ export function buildIdentityServer(
           correo: correoInstitucional,
           password,
           meta: { userAgent, ipOrigen },
+          correlationId: correlationIdDe(call),
         });
         callback(null, {
           success: result.success,
@@ -87,7 +99,7 @@ export function buildIdentityServer(
     loginWithGoogle: async (call: grpc.ServerUnaryCall<any, any>, callback: grpc.sendUnaryData<any>) => {
       try {
         const { idToken, userAgent, ipOrigen } = call.request;
-        const result = await authService.loginWithGoogle(idToken, { userAgent, ipOrigen });
+        const result = await authService.loginWithGoogle(idToken, { userAgent, ipOrigen }, correlationIdDe(call));
         callback(null, {
           success: result.success,
           message: result.message,
@@ -156,7 +168,7 @@ export function buildIdentityServer(
 
     logout: async (call: grpc.ServerUnaryCall<any, any>, callback: grpc.sendUnaryData<any>) => {
       try {
-        await sessionService.revoke(call.request.refreshToken);
+        await authService.logout(call.request.refreshToken, correlationIdDe(call));
         callback(null, { success: true, message: 'Sesion cerrada y revocada.' });
       } catch (err: any) {
         callback(null, { success: false, message: err.message ?? 'Error al cerrar sesion.' });
@@ -177,7 +189,7 @@ export function buildIdentityServer(
           })),
         });
       } catch (err) {
-        console.error('[identity-service] Error en ListUsuarios:', err);
+        logger.error({ 'error.message': (err as Error)?.message, correlation_id: correlationIdDe(call) }, 'Error en ListUsuarios');
         callback(null, { items: [] });
       }
     },
@@ -213,7 +225,7 @@ export function buildIdentityServer(
           roles: perfil.roles,
         });
       } catch (err) {
-        console.error('[identity-service] Error en GetPerfil:', err);
+        logger.error({ 'error.message': (err as Error)?.message, correlation_id: correlationIdDe(call) }, 'Error en GetPerfil');
         callback(null, { found: false });
       }
     },
@@ -252,7 +264,7 @@ export function buildIdentityServer(
           })),
         });
       } catch (err) {
-        console.error('[identity-service] Error en GetUsuariosBasico:', err);
+        logger.error({ 'error.message': (err as Error)?.message, correlation_id: correlationIdDe(call) }, 'Error en GetUsuariosBasico');
         callback(null, { items: [] });
       }
     },
@@ -272,7 +284,7 @@ export function buildIdentityServer(
         });
         callback(null, resultado);
       } catch (err) {
-        console.error('[identity-service] Error en NotificarNuevaClase:', err);
+        logger.error({ 'error.message': (err as Error)?.message, correlation_id: correlationIdDe(call) }, 'Error en NotificarNuevaClase');
         callback(null, { enviados: 0, omitidos: 0 });
       }
     },
@@ -282,7 +294,7 @@ export function buildIdentityServer(
         const resultado = await notificacionService.enviarAvisoSistema(call.request.asunto, call.request.mensaje);
         callback(null, resultado);
       } catch (err) {
-        console.error('[identity-service] Error en EnviarAvisoSistema:', err);
+        logger.error({ 'error.message': (err as Error)?.message, correlation_id: correlationIdDe(call) }, 'Error en EnviarAvisoSistema');
         callback(null, { enviados: 0 });
       }
     },
@@ -305,7 +317,7 @@ export function buildIdentityServer(
           })),
         });
       } catch (err) {
-        console.error('[identity-service] Error en GetPreferenciasNotificacion:', err);
+        logger.error({ 'error.message': (err as Error)?.message, correlation_id: correlationIdDe(call) }, 'Error en GetPreferenciasNotificacion');
         callback(null, { avisosSistema: true, suscripciones: [] });
       }
     },

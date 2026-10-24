@@ -6,6 +6,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -76,7 +77,9 @@ type ResultadoTalleres struct {
 func invalido(msg string) error { return fmt.Errorf("%w: %s", domain.ErrInvalidInput, msg) }
 
 // ListarTalleresPorCurso: cache -> Academix -> copia stale -> vacia+stale.
-// Nunca devuelve UNAVAILABLE: el bloque de talleres degrada solo.
+// Solo la indisponibilidad (timeout, transporte, breaker, 5xx, 429 o modo
+// deshabilitado) degrada; auth rechazada, entrada invalida o cancelacion del
+// llamante se devuelven como error para no verse como catalogo vacio.
 func (s *AcademixService) ListarTalleresPorCurso(ctx context.Context, codigo string) (ResultadoTalleres, error) {
 	if !validation.CodigoCurso(codigo) {
 		return ResultadoTalleres{}, invalido("cursoCodigo invalido")
@@ -90,6 +93,15 @@ func (s *AcademixService) ListarTalleresPorCurso(ctx context.Context, codigo str
 	if err == nil {
 		s.guardarTalleres(ctx, codigo, items)
 		return ResultadoTalleres{Items: items}, nil
+	}
+	if cerr := ctx.Err(); cerr != nil {
+		// El llamante cancelo o vencio su plazo: no es una falla de Academix.
+		s.avisarTalleres(ctx, codigo, "caller_context", cerr)
+		return ResultadoTalleres{}, cerr
+	}
+	if !errors.Is(err, domain.ErrUnavailable) {
+		s.avisarTalleres(ctx, codigo, "not_degradable", err)
+		return ResultadoTalleres{}, err
 	}
 
 	var copia []domain.Taller
@@ -106,6 +118,19 @@ func (s *AcademixService) ListarTalleresPorCurso(ctx context.Context, codigo str
 		copia = []domain.Taller{}
 	}
 	return ResultadoTalleres{Items: copia, Stale: true}, nil
+}
+
+// avisarTalleres registra por que no se degrado (WARN academix_request).
+func (s *AcademixService) avisarTalleres(ctx context.Context, codigo, motivo string, err error) {
+	s.logger.LogAttrs(ctx, slog.LevelWarn, "Academix fallo sin degradacion",
+		correlation.Attr(ctx),
+		slog.String("event.category", "integration"),
+		slog.String("event.action", "academix_request"),
+		slog.String("event.outcome", "failure"),
+		slog.String("curso.codigo", codigo),
+		slog.String("degradation.skipped_reason", motivo),
+		slog.String("error.message", err.Error()),
+	)
 }
 
 func (s *AcademixService) guardarTalleres(ctx context.Context, codigo string, items []domain.Taller) {

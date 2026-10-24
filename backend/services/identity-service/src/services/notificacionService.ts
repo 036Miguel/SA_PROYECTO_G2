@@ -1,3 +1,4 @@
+import { logger } from '../logging/logger';
 import { Mailer } from '../utils/mailer';
 import { IPlantillaRepository } from '../repositories/plantillaRepository';
 import { INotificacionRepository } from '../repositories/notificacionRepository';
@@ -29,7 +30,7 @@ private async enviarYRegistrar(
 ): Promise<void> {
     const plantilla = await this.plantillaRepository.getPorTipo(tipo);
     if (!plantilla) {
-    console.error(`[identity-service] No existe plantilla de correo tipo='${tipo}' — no se envio nada.`);
+    logger.error({ 'email.template': tipo }, 'No existe plantilla de correo; no se envio nada');
     return;
     }
 
@@ -65,7 +66,7 @@ async enviarConfirmacionRegistro(usuarioId: number, correo: string, nombre: stri
     try {
     await this.enviarYRegistrar(usuarioId, correo, 'CONFIRMACION_REGISTRO', { nombre, correo });
     } catch (err) {
-    console.error('[identity-service] Error enviando confirmacion de registro:', err);
+    logger.error({ 'error.message': (err as Error)?.message, 'user.id': usuarioId }, 'Error enviando confirmacion de registro');
     }
 }
 
@@ -103,7 +104,7 @@ async notificarNuevaClase(
         });
         enviados++;
     } catch (err) {
-        console.error(`[identity-service] Error notificando nueva clase a usuario ${usuarioId}:`, err);
+        logger.error({ 'error.message': (err as Error)?.message, 'user.id': usuarioId }, 'Error notificando nueva clase');
         omitidos++;
     }
     }
@@ -125,7 +126,7 @@ async enviarAvisoSistema(asunto: string, mensaje: string): Promise<{ enviados: n
         });
         enviados++;
     } catch (err) {
-        console.error(`[identity-service] Error enviando aviso del sistema a usuario ${dest.usuarioId}:`, err);
+        logger.error({ 'error.message': (err as Error)?.message, 'user.id': dest.usuarioId }, 'Error enviando aviso del sistema');
     }
     }
 
