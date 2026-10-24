@@ -1,3 +1,4 @@
+import { logger } from '../logging/logger';
 import mysql from 'mysql2/promise';
 import { env } from '../config/env';
 
@@ -18,7 +19,7 @@ export function initMysqlPool(): mysql.Pool {
     queueLimit: 0,
   });
 
-  console.log('[identity-service] Pool de MySQL inicializado');
+  logger.info('Pool de MySQL inicializado');
   return pool;
 }
 
