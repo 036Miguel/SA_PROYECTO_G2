@@ -27,6 +27,12 @@ Segundo Semestre 2026
 6. Matriz de Decisiones Técnicas (Qué, Por qué y Para qué)
 7. Matriz SOLID — Módulos de Federación e Integración
 8. Conclusiones
+9. Documentación Operativa y Manuales de Fase 3:
+   - [Manual de Despliegue Completo (Fase 3 + Stack ELK)](docs/Manual_Despliegue.md)
+   - [Manual de Uso del Sistema (YoUSAC + Academix + Observabilidad)](docs/MANUAL_DE_USO.md)
+   - [Informe de Matriz SOLID, Patrones de Diseño y Trazabilidad](docs/Informe_Matriz.md)
+   - [Informe Técnico del Pipeline CI/CD](docs/Informe_Técnico.md)
+   - [Especificación de API de Federación v1](docs/Federacion_Api.md)
 
 
 
@@ -183,21 +189,35 @@ Listado formal, numerado y priorizado de todas las funciones de la plataforma.
 
 ---
 
-## CU11, CU12 y CU13: Sistema de Reservas de Cupo, Emisión de Certificados y Portal Público de Verificación
+## CU10, CU11, CU12 y CU13 (Fase 3): Integración Nativa YoUSAC ↔ Academix Pass & CertiHub y Observabilidad Centralizada (Stack ELK)
+
+> **Nota de armonización:** Los códigos `RF-063` a `RF-065` de la sección anterior documentan los *CronJobs* de mantenimiento de YoUSAC, mientras que la siguiente tabla recoge la serie completa **`RF-063` a `RF-079`** de la especificación de **Integración Nativa YoUSAC ↔ Academix Pass & CertiHub + Stack ELK**, seguida de los requerimientos base del sistema satélite (`RF-AP-01` a `RF-AP-11`).
 
 | No. RF | Descripción | Actores Involucrados |
 | :--- | :--- | :--- |
-| **RF-066** | El sistema debe listar los eventos académicos disponibles (talleres, conferencias, laboratorios, certificaciones), mostrando ponente, curso asociado, fecha, duración, cupos totales/disponibles y prerrequisitos. | Estudiante |
-| **RF-067** | El sistema debe permitir filtrar/buscar el catálogo de eventos por categoría, curso o texto libre. | Estudiante |
-| **RF-068** | El estudiante autenticado debe poder iniciar una solicitud de reserva de cupo para un evento con disponibilidad. | Estudiante |
-| **RF-069** | Toda solicitud de reserva debe **encolarse de forma asíncrona** en el Message Broker (Servicio de Reservas/Ticketing) en vez de bloquear la petición del cliente hasta confirmar el cupo. | Sistema (Backend) |
-| **RF-070** | El sistema debe informar al estudiante el estado de su solicitud mediante un identificador de seguimiento único (`trackingId`) y consulta periódica o polling. | Sistema (Backend) |
-| **RF-071** | Una vez procesada la solicitud, el sistema debe emitir un **ticket de reserva** con identificador único y código de validación, decrementando el cupo disponible del evento de forma atómica. | Sistema (Backend) |
-| **RF-AP-07** | Si el cupo se agota mientras la solicitud está en cola, el sistema debe persistir el resultado como rechazado e informar al estudiante sin generar un ticket. | Sistema (Backend) |
-| **RF-AP-08** | El Servicio de Certificados debe emitir diplomas digitales con firma criptográfica al completar un evento de certificación, asociados al estudiante, el curso y el evento (`<<planificado>>`). | Sistema (Backend) |
-| **RF-AP-09** | El sistema debe exponer un portal **público** donde cualquiera pueda ingresar el identificador o hash de un diploma y consultar su validez. | Público |
-| **RF-AP-10** | El resultado de la verificación debe mostrar el estado del certificado (**vigente**, **revocado** o **expirado**), la firma y los datos académicos asociados, sin exponer información sensible. | Sistema (Backend) |
-| **RF-AP-11** | Los servicios de negocio (`catalog`, `reservations`, `worker`) deben poder desplegarse y escalar de forma independiente entre sí. | Sistema (Backend) |
+| **RF-063** | **[YoUSAC + Academix]** La vista de curso (`/catalogo/curso/:cursoId`) y la de clase (`/clase/:claseId`) deben listar los eventos de Academix cuyo **`curso_codigo`** coincide con `curso.codigo` de YoUSAC (`MADISC`, `AED`, `POO`, `BD1`, `SO1`, `RC1`), ocultando el bloque en clases federadas externas (`origen.tipo = 'EXTERNA'`). | Estudiante, Catedrático, Auxiliar |
+| **RF-064** | **[YoUSAC]** Cada evento listado debe mostrar **título, categoría, ponente, fecha, hora, duración, ubicación, créditos y cupos disponibles**, consultados vía `academix-service` (**gRPC `:50055`**) con caché en **Redis**. | Estudiante |
+| **RF-065** | **[YoUSAC]** El sistema debe permitir reservar únicamente al rol **Estudiante** con **carné registrado** en `perfil_estudiante.carnet`; sin carné, responde `422 Unprocessable Entity` (`FAILED_PRECONDITION`) y la interfaz solicita completarlo en `/cuenta`. | Estudiante, Sistema (Go) |
+| **RF-066** | **[YoUSAC + Academix]** El estudiante debe poder solicitar una reserva con un botón (`POST /api/academix/reservas`), firmando un **JWT de integración HS256** (`sub = carné`), encolando la orden en **RabbitMQ** (`reservas.solicitudes`) y recibiendo un **`trackingId`** con estado `pendiente` (`202 Accepted`). | Estudiante, Sistema (Go/Backend) |
+| **RF-067** | **[YoUSAC]** La interfaz debe consultar el estado de la reserva (`GET /api/academix/reservas/:trackingId`) hasta alcanzar un estado final y mostrar el **ticket digital** (`ticketId` + `codigoValidacion`) o el motivo de rechazo (`motivoRechazo`). | Estudiante, Sistema (Frontend/Go) |
+| **RF-068** | **[YoUSAC]** El estudiante debe poder visualizar en su perfil (`/mis-reservas-academix`) todas sus reservas de Academix con su estado vigente (`pendiente`, `confirmada`, `rechazada` o `asistida`). | Estudiante |
+| **RF-069** | **[Academix]** Un doble clic o un reintento sobre el mismo evento no debe generar dos reservas (**idempotencia** mediante cabecera **`Idempotency-Key`**, restricción única `(estudiante_id_ref, idempotency_key)` y rechazo `409 Conflict` ante reserva activa duplicada). | Sistema (Backend/DB) |
+| **RF-070** | **[Academix]** El personal del evento debe poder registrar la asistencia (`POST /api/reservations/checkin` autenticado con **`X-Staff-Key`** en tiempo constante) validando el `ticketId` y `codigoValidacion` en la página de check-in. | Personal Académico, Administrador de TI |
+| **RF-071** | **[Academix]** **CertiHub** (`certificates` en Python/FastAPI `:3004`) debe emitir el certificado en estado `valido` al registrarse la asistencia mediante el **Outbox Transaccional** en PostgreSQL y la cola durable `asistencias.registradas` en RabbitMQ; una reserva sin asistencia nunca genera certificado. | Sistema (Python/DB) |
+| **RF-072** | **[YoUSAC]** La **Billetera de Certificaciones** (`/mis-certificaciones-academix`) debe listar los certificados del estudiante mostrando diploma (`ACX-AAAA-DIP-NNNNN`), evento, curso, fechas de emisión y expiración, créditos y estado (`valido`, `revocado` o `expirado`). | Estudiante |
+| **RF-073** | **[YoUSAC + Academix]** El estudiante debe poder descargar el **PDF** de cada certificado (`GET /api/academix/certificados/:id/pdf`) por **gRPC Server-Streaming**, generado con **ReportLab** e incluyendo código de autenticidad **HMAC-SHA256** y **código QR** hacia la verificación pública. | Estudiante, Sistema (Go/Python) |
+| **RF-074** | **[Academix]** Cualquier persona debe poder verificar públicamente un certificado por su código de autenticidad (`GET /api/certificates/verify/:codigo`), recalculando su firma **HMAC-SHA256** sin autenticarse ni exponer el correo del titular. | Público, Sistema (Python) |
+| **RF-075** | **[Academix]** El personal autorizado debe poder **revocar** un certificado especificando un motivo (`POST /api/certificates/:id/revocar` con **`X-Staff-Key`**), actualizando su estado a `revocado` en tiempo real. | Personal Académico, Administrador de TI |
+| **RF-076** | **[Ambos]** Todos los servicios de YoUSAC y Academix, el API Gateway y las VMs externas deben enviar sus logs a **Logstash (`:5044` TLS)** mediante **Filebeat**; `api-gateway`, `identity-service`, `academix-service` y los servicios de Academix lo hacen en **JSON estructurado (ECS)**. | Sistema (Backend/Infraestructura) |
+| **RF-077** | **[YoUSAC]** Cada intento de login fallido (`login_failed`) y cada acceso denegado (`access_denied` `401`/`403`) debe generar un evento de log JSON con la **IP real del cliente** (`source.ip` vía `TRUST_PROXY_HOPS`), el correo y el motivo (`event.reason`). | Sistema (Backend) |
+| **RF-078** | **[Ambos]** **Kibana** debe contar con el dashboard *"YoUSAC + Academix — Operación y Seguridad"* con filtro por **`log.level`** (`INFO`/`WARN`/`ERROR`), tabla de auditoría (`audit-*`) e intentos de login no autorizados por tiempo, IP, correo y motivo. | Administrador de TI |
+| **RF-079** | **[Ambos]** Un mismo **`correlation_id`** (`X-Correlation-Id` en HTTP, `x-correlation-id` en metadata gRPC y mensaje AMQP) debe permitir seguir en Kibana una reserva de extremo a extremo desde el `api-gateway` de YoUSAC hasta el `worker` y `certificates` de Academix. | Sistema (Backend/Infraestructura) |
+| **RF-AP-01** | El sistema Academix Pass debe listar el catálogo general de eventos académicos (talleres, conferencias, laboratorios, certificaciones) y permitir búsqueda/filtrado por categoría, curso o texto libre. | Estudiante, Público |
+| **RF-AP-07** | Si el cupo se agota mientras la solicitud está en cola, el `worker` debe persistir el resultado como `rechazada` con su motivo e informar al estudiante sin generar un ticket. | Sistema (Backend) |
+| **RF-AP-08** | El Servicio de Certificados (`certificates`) emite diplomas digitales con firma criptográfica `HMAC-SHA256` al registrarse la asistencia del evento, asociados al estudiante (`sub`/carné), el curso y el evento. | Sistema (Python/DB) |
+| **RF-AP-09** | El sistema expone el portal público de verificación donde cualquier usuario consulta la validez de un diploma por su código `XXXX-XXXX-XXXX-XXXX` o escaneando su QR. | Público |
+| **RF-AP-10** | El resultado de la verificación pública muestra el estado del certificado (**valido**, **revocado** o **expirado**), el titular y los datos académicos asociados, sin exponer el correo institucional. | Sistema (Python) |
+| **RF-AP-11** | Los servicios de negocio (`catalog`, `reservations`, `worker`, `certificates` y `academix-service`) se despliegan y escalan de forma independiente entre sí en K3s y GKE Autopilot. | Sistema (Backend) |
 
 
 ---
@@ -270,6 +290,21 @@ Especificación cuantitativa de atributos de calidad. Se presentan los RNF organ
 | **RNF-31** | Consistencia | La persistencia de reservas es idempotente mediante UPSERT indexado por `tracking_id`, permitiendo reintentos seguros. |
 | **RNF-32** | Desacoplamiento | `reservations` y `worker` se comunican exclusivamente a través del broker; la comunicación entre `worker` y `catalog` es interna mediante contratos binarios gRPC. |
 | **RNF-33** | Inmutabilidad | La VM de desarrollo no compila código (`no build`); consume imágenes preconstruidas desde el Container Registry (`ghcr.io`). |
+
+### 7. Integración Nativa YoUSAC ↔ Academix Pass & CertiHub y Observabilidad ELK (Fase 3)
+| Código | Atributo de Calidad | Especificación Cuantitativa |
+| :--- | :--- | :--- |
+| **RNF-34** | Latencia del Listado de Talleres por Curso | La consulta `GET /api/academix/talleres?cursoCodigo=<codigo>` debe responder con **`p95 ≤ 300 ms`** con caché caliente en Redis (`TTL 60 s`) y **`p95 ≤ 1.5 s`** sin caché. |
+| **RNF-35** | Latencia de Solicitud de Reserva Asíncrona | El endpoint `POST /api/academix/reservas` debe encolar la orden y responder `202 Accepted` con un **`p95 ≤ 500 ms`**. |
+| **RNF-36** | Timeout de Llamadas Salientes hacia Academix | Cada petición HTTP desde `academix-service` hacia Academix y cada llamada gRPC `GetPerfil` debe aplicar un timeout estricto de **`≤ 3 s`** (y **`≤ 10 s`** para el streaming de certificados PDF), con hasta **2 reintentos** y backoff exponencial (`200 ms`, `400 ms`). |
+| **RNF-37** | Disponibilidad Degradada y Circuit Breaker | Con Academix detenido o el **Circuit Breaker** abierto (`sony/gobreaker`, `≥ 5` fallos consecutivos, `half-open` a `30 s`), la vista de clase en YoUSAC debe cargar en **`≤ 3.5 s`**, servir copia `:stale` de Redis (`TTL 24 h`) o mostrar *"Talleres no disponibles"* y devolver **0 respuestas `5xx`** en la carga de la clase. |
+| **RNF-38** | Latencia de Emisión del Certificado (Check-in → Billetera) | Desde que el personal registra el check-in (`POST /api/reservations/checkin`) hasta que el certificado aparece en estado `valido` en la Billetera de YoUSAC (vía Outbox PostgreSQL + RabbitMQ `asistencias.registradas` + `certificates`) deben transcurrir **`≤ 10 s`**. |
+| **RNF-39** | Latencia de Ingesta de Logs en Stack ELK | El tiempo transcurrido desde que un contenedor o VM emite una línea de log hasta que el documento es indexado y consultable en **Kibana** (`obs-vm`) debe ser **`≤ 30 s`**. |
+| **RNF-40** | Cobertura de Recolección de Logs | El **100 %** de los pods en GKE Autopilot (`ns: yousac` vía Filebeat DaemonSet sin privilegios), los pods en K3s (`ns: academix` vía Filebeat DaemonSet) y las VMs del inventario (`systemd` Filebeat) deben enviar sus logs a Logstash. |
+| **RNF-41** | Retención Automatizada de Índices (ILM) | Las políticas **Index Lifecycle Management (ILM)** en Elasticsearch deben conservar los índices operativos (`yousac-logs-*`, `academix-logs-*`) por **7 días** (`logs-7d`) y los índices de auditoría (`audit-*`) por **30 días** (`audit-30d`). |
+| **RNF-42** | Vigencia del Token de Integración y Cifrado TLS | Todo JWT de integración (`HS256`, `iss=yousac`, `aud=academix`, `sub=carné`) debe tener una vigencia máxima de **`≤ 5 minutos`** (`exp - iat ≤ 300 s`); el transporte Filebeat → Logstash usa **TLS en `:5044`** (llave PKCS#8) y Kibana exige **HTTPS (`:443`) + Basic Auth**. |
+| **RNF-43** | Cobertura de Pruebas de Servicios de Fase 3 | Las suites de pruebas automatizadas de `academix-service` (Go) y `certificates` (Python/FastAPI) deben cubrir **`≥ 75 %`** de los endpoints y reglas de validación. |
+| **RNF-44** | Cero Secretos en Repositorios | El **0 %** de los secretos (`ACADEMIX_JWT_SECRET`, `INTEGRATION_JWT_SECRET`, `STAFF_API_KEY`, `CERT_SIGNING_SECRET`, contraseñas ELK y llaves privadas TLS) debe versionarse en git; solo se permiten plantillas `.env.example`, Ansible Vault y `Secrets` de Kubernetes creados por el pipeline. |
 
 ---
 ---
@@ -608,57 +643,256 @@ En esta sección se documentan los casos expandidos, incluyendo descripciones de
 ---
 ---
 
-* CDU-11: Explorar catálogo y reservar cupo
+* CDU-11 (CU10 — Fase 3): Consultar talleres de Academix por curso y reservar cupo desde YoUSAC
 
 ![CDU-AP-1 Expandido](img/CDU-AP1Expandido.svg)
 
+```mermaid
+sequenceDiagram
+  participant FE as Frontend YoUSAC
+  participant GW as api-gateway (:8080)
+  participant INT as academix-service (Go :50055)
+  participant ID as identity-service (:50051)
+  participant RD as Redis Cache
+  participant CAT as Academix catalog (:3001)
+  participant RES as Academix reservations (:3002)
+  participant MQ as RabbitMQ (reservas.solicitudes)
+  participant WK as Academix worker
+
+  FE->>GW: GET /api/academix/talleres?cursoCodigo=AED
+  GW->>INT: gRPC ListarTalleresPorCurso(AED) [x-correlation-id]
+  INT->>RD: GET academix:talleres:AED
+  alt Cache miss
+    INT->>CAT: GET /api/catalog/eventos?curso=AED (timeout 3s)
+    CAT-->>INT: 200 items[]
+    INT->>RD: SET EX 60s + copia :stale EX 24h
+  end
+  INT-->>GW: ListarTalleresResponse {items, stale}
+  GW-->>FE: 200 OK
+  FE->>GW: POST /api/academix/reservas {eventoId} + Idempotency-Key
+  GW->>INT: gRPC SolicitarReserva(usuarioId, eventoId, key)
+  INT->>ID: gRPC GetPerfil(usuarioId)
+  ID-->>INT: carnet, correo, nombre
+  INT->>RES: POST /api/reservations (Bearer JWT HS256 sub=carné)
+  RES->>MQ: Publish reservas.solicitudes (persistent)
+  RES-->>INT: 202 Accepted {trackingId, estado: "pendiente"}
+  INT-->>GW: SolicitarReservaResponse {trackingId, "pendiente"}
+  GW-->>FE: 202 Accepted
+  MQ->>WK: Consume solicitud
+  WK->>CAT: gRPC ReservarCupo(eventoId)
+  WK->>WK: Genera ticketId + codigoValidacion
+```
+
 ### **Descripción**
 
 | Campo | Descripción |
 | :--- | :--- |
-| **Identificador caso de uso** | **CDU-AP-1** |
-| **Nombre del caso de uso** | **Explorar catálogo y reservar cupo** |
-| **Actores** | Estudiante, Catedrático/Auxiliar, Message Broker (RabbitMQ). |
-| **Propósito** | Permitir que el estudiante explore los eventos académicos disponibles y reserve un cupo sin bloqueo de conexión, garantizando equidad y persistencia. |
-| **Visión General** | El **Servicio de Catálogo** expone los eventos y cupos en tiempo real. Al solicitar reserva, la petición llega al **Servicio de Reservas**, el cual valida el formato y encola la solicitud en RabbitMQ retornando `202 Accepted` de inmediato. El **Worker** extrae la solicitud, valida y descuenta el cupo atómicamente vía gRPC contra Catálogo, genera el ticket y persiste el resultado en PostgreSQL. |
+| **Identificador caso de uso** | **CU10 (Fase 3) / CDU-AP-1** |
+| **Nombre del caso de uso** | **Consultar talleres de Academix y reservar cupo con un clic** |
+| **Actores** | Estudiante, Microservicio `academix-service` (Go), Microservicio de Identidad, Redis, Servicios `catalog`, `reservations` y `worker` de Academix, Message Broker (RabbitMQ). |
+| **Propósito** | Permitir que el estudiante visualice dentro de YoUSAC los talleres y conferencias de Academix vinculados al código de su curso y reserve un cupo con un solo clic de forma asíncrona, idempotente y resiliente ante fallos. |
+| **Visión General** | Al abrir el detalle de un curso o una clase propia (`origen.tipo != 'EXTERNA'`), el frontend solicita a `/api/academix/talleres?cursoCodigo=<codigo>` los eventos asociados. El API Gateway propaga `x-correlation-id` por metadata gRPC hacia **`academix-service` (Go `:50055`)**, el cual consulta la caché **Redis** (`academix:talleres:<codigo>`, TTL `60 s`) o invoca a Academix con timeout de `3 s`, reintentos con backoff y **Circuit Breaker (`sony/gobreaker`)**. Cuando el estudiante pulsa **Reservar**, `academix-service` obtiene su `carnet` mediante `GetPerfil` en `identity-service` (cacheado `5 min`), firma un **JWT efímero `HS256`** (`sub = carné`, vigencia `≤ 5 min`) y envía `POST /api/reservations` con `Idempotency-Key`. El servicio `reservations` encola el mensaje en **RabbitMQ** (`reservas.solicitudes`) respondiendo `202 Accepted` con un `trackingId`, mientras `worker` descuenta el cupo vía gRPC `ReservarCupo` y emite `ticketId` + `codigoValidacion`. |
 | **Tipo** | Primario |
+| **Referencia** | Proyecto Fase 3 — Alcance 2: Integración Nativa con Academix Pass (`RF-063` a `RF-069`, `RNF-34` a `RNF-37`, `RNF-42`). |
+| **Curso típico de eventos** | |
+| **Acciones del usuario (Sistemas Externos)** | **Respuesta del Sistema** |
+| 1. El **Estudiante** ingresa al detalle de un curso (`/catalogo/curso/:id`) o de una clase local (`/clase/:id`). | 2. El sistema ejecuta **Listar Talleres por Curso (`CU10-1`)**: `academix-service` verifica `academix:talleres:<codigo>` en Redis; en caso de *miss*, consulta `GET /api/catalog/eventos?curso=<codigo>`, almacena la respuesta en Redis (`TTL 60 s` y copia `:stale` `24 h`) y retorna los talleres con sus cupos disponibles. |
+| 3. El **Estudiante** pulsa el botón **Reservar cupo** en un taller con disponibilidad (`CU10-2`). | 4. El cliente genera una cabecera `Idempotency-Key` (UUID v4) y envía `POST /api/academix/reservas` al API Gateway, que invoca `SolicitarReserva` por gRPC en `academix-service`. |
+| | 5. `academix-service` obtiene el perfil del estudiante vía gRPC `GetPerfil(usuarioId)`, verifica que posea `carnet` registrado, firma un token JWT `HS256` (`iss=yousac`, `aud=academix`, `sub=carné`) e invoca `POST /api/reservations` en Academix. |
+| | 6. El servicio `reservations` valida la idempotencia en PostgreSQL, publica la orden en la cola durable `reservas.solicitudes` de **RabbitMQ** y devuelve `202 Accepted` con `{ trackingId, estado: "pendiente" }`; `academix-service` invalida la caché del curso en Redis. |
+| | 7. El **Worker** consume el mensaje de RabbitMQ, ejecuta el descuento atómico de cupo vía gRPC `ReservarCupo` contra `catalog`, genera el `ticketId` y `codigoValidacion` (`16 bytes hex`) y actualiza la reserva a `confirmada`. |
+| 8. La interfaz de YoUSAC consulta periódicamente `GET /api/academix/reservas/:trackingId` (`CU10-3`) o el estudiante abre **Mis Reservas (`/mis-reservas-academix`)**. | 9. El sistema retorna el estado final `confirmada` junto con el `ticketId` y `codigoValidacion` para asistir al evento. |
+| **Cursos Alternativos** | |
+| **Excepción 1a (Estudiante sin carné registrado — `422`)** | Si `GetPerfil` devuelve un `carnet` vacío o nulo, `academix-service` aborta la llamada externa y retorna `FAILED_PRECONDITION`, que el API Gateway traduce a `422 Unprocessable Entity` redirigiendo al estudiante a `/cuenta` para registrar su carné (`RF-065`). |
+| **Excepción 2a (Doble clic o reserva activa duplicada — Idempotencia / `409`)** | Si llegan dos peticiones con la misma `Idempotency-Key`, `reservations` retorna el mismo `trackingId` sin duplicar filas ni mensajes AMQP (`RF-069`). Si el estudiante intenta reservar nuevamente el mismo evento con otra llave teniendo ya una reserva `pendiente` o `confirmada`, responde `409 Conflict`. |
+| **Excepción 3a (Cupos agotados durante el encolamiento)** | Si al procesar el mensaje en el `worker` el evento ya no cuenta con cupos (`cupos_disponibles = 0`), el `worker` marca la reserva como `rechazada` con `motivoRechazo = "Cupos agotados"` sin emitir ticket (`RF-AP-07`). |
+| **Excepción 4a (Academix no disponible o Circuit Breaker abierto — Degradación elegante)** | Si Academix excede el timeout de `3 s` o acumula `≥ 5` fallos consecutivos, `sony/gobreaker` abre el circuito por `30 s`, registra `circuit_opened` en ELK y `academix-service` sirve la copia `academix:talleres:<codigo>:stale` (`stale = true`) o muestra *"Talleres no disponibles"* en `≤ 3.5 s` sin afectar el reproductor de video (`RNF-37`). |
 
 
 ---
 ---
 
 
-* CDU-12: Verificar credencial o diploma
+* CDU-12 (CU11 — Fase 3): Consultar Billetera de Certificaciones, descargar diploma PDF y verificar autenticidad pública
 
 ![CDU-AP-2 Expandido](img/CDU-AP2Expandido.svg)
 
+```mermaid
+sequenceDiagram
+  participant FE as Estudiante / Público
+  participant GW as api-gateway (:8080)
+  participant INT as academix-service (Go :50055)
+  participant CERT as Academix certificates (FastAPI :3004)
+  participant DB as PostgreSQL (esquema certificados)
+
+  FE->>GW: GET /api/academix/certificados
+  GW->>INT: gRPC ListarCertificados(usuarioId)
+  INT->>CERT: GET /api/certificates (Bearer JWT sub=carné)
+  CERT->>DB: SELECT certificados WHERE estudiante_id_ref = sub
+  DB-->>CERT: filas (calcula expirado si fecha_expiracion < now())
+  CERT-->>INT: 200 items[]
+  INT-->>GW: ListarCertificadosResponse
+  GW-->>FE: 200 OK (Billetera de Certificaciones)
+  FE->>GW: GET /api/academix/certificados/:id/pdf
+  GW->>INT: gRPC stream DescargarCertificado(usuarioId, id)
+  INT->>CERT: GET /api/certificates/:id/pdf (timeout 10s)
+  CERT->>CERT: Genera PDF con ReportLab + QR (?codigo=XXXX-...)
+  CERT-->>INT: stream application/pdf
+  INT-->>GW: stream FragmentoArchivo (32 KB chunks)
+  GW-->>FE: 200 application/pdf
+  FE->>CERT: GET /api/certificates/verify/:codigo (Público, sin auth)
+  CERT->>DB: Busca por codigo_autenticidad y recalcula HMAC-SHA256
+  CERT-->>FE: 200 {valido, estado, diplomaId, titular, evento, fechaEmision}
+```
+
 ### **Descripción**
 
 | Campo | Descripción |
 | :--- | :--- |
-| **Identificador caso de uso** | **CDU-AP-2** |
-| **Nombre del caso de uso** | **Verificar credencial o diploma** |
-| **Actores** | Público (sin autenticación), Administrador de Talleres y Certificados. |
-| **Propósito** | Permitir validar públicamente la legitimidad de un diploma emitido sin requerir autenticación. |
+| **Identificador caso de uso** | **CU11 (Fase 3) / CDU-AP-2** |
+| **Nombre del caso de uso** | **Consultar Billetera de Certificaciones, descargar certificado PDF y verificar autenticidad pública** |
+| **Actores** | Estudiante, Público (verificador externo sin autenticación), `academix-service` (Go), Servicio `certificates` (Python/FastAPI `:3004`). |
+| **Propósito** | Permitir que el estudiante consulte en YoUSAC los diplomas obtenidos en CertiHub, descargue su representación PDF con código QR bajo demanda y que cualquier tercero valide públicamente su autenticidad criptográfica. |
+| **Visión General** | Desde **Billetera de Certificaciones (`/mis-certificaciones-academix`)**, YoUSAC consulta sin caché (`GET /api/academix/certificados`) los certificados asociados al carné del estudiante en el servicio **`certificates` (Python/FastAPI)**, para reflejar revocaciones al instante. Al solicitar la descarga del diploma, `certificates` verifica que el titular del JWT (`sub`) sea el propietario del registro (`estudiante_id_ref`), genera en memoria el PDF mediante **`ReportLab`** con un código QR que apunta a `{CERT_VERIFY_BASE_URL}/?codigo=<codigo>` y lo transmite hacia `academix-service`, el cual lo reenvía al API Gateway mediante **gRPC Server-Streaming (`stream FragmentoArchivo`)**. El endpoint público `GET /api/certificates/verify/:codigo` recalcula el `HMAC_SHA256(CERT_SIGNING_SECRET, certificado_id + estudiante_id + evento_id + fecha_emision)` en tiempo constante y devuelve los metadatos académicos sin exponer el correo del estudiante. |
 | **Tipo** | Primario |
+| **Referencia** | Proyecto Fase 3 — Alcance 2: Billetera de Certificaciones y Verificación Pública (`RF-072` a `RF-075`, `RNF-36`, `RNF-38`). |
+| **Curso típico de eventos** | |
+| **Acciones del usuario (Sistemas Externos)** | **Respuesta del Sistema** |
+| 1. El **Estudiante** accede a **Billetera de Certificaciones (`/mis-certificaciones-academix`)** desde su perfil en YoUSAC. | 2. El sistema ejecuta **Listar Certificados (`CU11-1`)**: `academix-service` resuelve el carné del estudiante, firma el JWT de integración y consulta `GET /api/certificates`, devolviendo la lista de diplomas con `diplomaId`, evento, curso, créditos, fechas, `codigoAutenticidad` y `estado` (`valido`, `revocado` o `expirado`). |
+| 3. El **Estudiante** pulsa **Descargar PDF** sobre un certificado (`CU11-2`). | 4. El API Gateway invoca el RPC de streaming `DescargarCertificado`; `certificates` valida la titularidad (`estudiante_id_ref = sub`), construye el documento PDF con `ReportLab` incluyendo el código `XXXX-XXXX-XXXX-XXXX` y el QR de verificación, y transmite los fragmentos binarios hasta el navegador. |
+| 5. Un **Verificador Público** escanea el código QR del PDF o ingresa el código en el portal de verificación (`CU11-3`). | 6. El servicio `certificates` procesa `GET /api/certificates/verify/:codigo`, recalcula el hash `HMAC-SHA256` contra los campos originales, registra `certificate_verified` en ELK y responde con `{ valido: true, estado: "valido", diplomaId, titular, evento, fechaEmision }`. |
+| **Cursos Alternativos** | |
+| **Excepción 1a (Intento de descarga de certificado ajeno — Anti-IDOR `404`)** | Si el estudiante `A` solicita el PDF de un `certificadoId` cuyo `estudiante_id_ref` pertenece al estudiante `B`, `certificates` devuelve `404 Not Found` (y `academix-service` retorna gRPC `NOT_FOUND`), impidiendo enumerar o descargar diplomas de terceros (`CA-11`). |
+| **Excepción 2a (Código inexistente o firma HMAC alterada)** | Si el código consultado en `/verify/:codigo` no existe o el recálculo de `HMAC-SHA256` no coincide con la columna `hash`, el servicio retorna `{ valido: false, estado: "invalido" }`. |
+| **Excepción 3a (Certificado revocado o expirado)** | Si el personal revocó el diploma (`POST /api/certificates/:id/revocar` con `X-Staff-Key`) o `fecha_expiracion < now()`, la verificación pública y la billetera informan `valido: false` y `estado: "revocado"` (o `"expirado"`), mostrando la fecha y motivo correspondiente (`CA-10`). |
+| **Excepción 4a (Titular sin nombre en evento de origen)** | Si el mensaje de asistencia original no incluía `nombre` (o era vacío), `certificates` rotula explícitamente al titular en el PDF y en el verificador como **`Carné: <estudianteId>`**, sin inventar nombres ficticios ni bloquear la descarga. |
 
 
 ---
 ---
 
-* CDU-13: Emitir certificado
+
+* CDU-13 (CU12 — Fase 3): Registrar asistencia en Check-in (Outbox Transaccional) y emitir certificado en CertiHub
 
 ![CDU-AP-3 Expandido](img/CDU-AP3Expandido.svg)
 
+```mermaid
+sequenceDiagram
+  participant ST as Personal del Evento (CheckIn.tsx)
+  participant RES as Academix reservations (:3002)
+  participant PG as PostgreSQL (reservas + outbox)
+  participant MQ as RabbitMQ (asistencias.registradas)
+  participant CERT as Academix certificates (FastAPI :3004)
+  participant CAT as Academix catalog (gRPC :50051)
+
+  ST->>RES: POST /api/reservations/checkin {ticketId, codigoValidacion} + X-Staff-Key
+  RES->>RES: Valida X-Staff-Key (timingSafeEqual) y consulta evento por gRPC
+  RES->>PG: BEGIN; SELECT ... FOR UPDATE (ticketId); valida codigoValidacion y estado='confirmada'
+  RES->>PG: UPDATE reserva SET estado='asistida', fecha_asistencia=NOW()
+  RES->>PG: INSERT INTO reservas.outbox_asistencia (evento_id, payload, publicado=false)
+  PG-->>RES: COMMIT
+  RES-->>ST: 200 OK (asistencia registrada sin bloquear por RabbitMQ)
+  loop Publicador Asíncrono Outbox
+    RES->>PG: Reclama lote pendiente de outbox_asistencia
+    RES->>MQ: Publish asistencias.registradas (messageId estable + confirm)
+    MQ-->>RES: Broker ACK
+    RES->>PG: UPDATE outbox_asistencia SET publicado=true
+  end
+  MQ->>CERT: Consume asistencias.registradas (prefetch=1)
+  CERT->>CAT: gRPC ObtenerEvento(eventoId)
+  CAT-->>CERT: titulo, curso_codigo, creditos, fecha
+  CERT->>PG: INSERT certificados.certificado (reserva_id_ref UNIQUE, diploma_id, HMAC-SHA256)
+  CERT-->>MQ: Basic.Ack
+```
+
 ### **Descripción**
 
 | Campo | Descripción |
 | :--- | :--- |
-| **Identificador caso de uso** | **CDU-AP-3** |
-| **Nombre del caso de uso** | **Emitir certificado** |
-| **Actores** | Catedrático/Auxiliar, Administrador, Estudiante. |
-| **Propósito** | Generar un diploma digital con firma criptográfica al completarse satisfactoriamente un taller o certificación. |
-| **Tipo** | Secundario (`planificado`) |
+| **Identificador caso de uso** | **CU12 (Fase 3) / CDU-AP-3** |
+| **Nombre del caso de uso** | **Registrar asistencia (Check-in con Outbox Transaccional) y emitir certificado en CertiHub** |
+| **Actores** | Personal de Academix (actor externo autenticado con `X-Staff-Key`), Servicio `reservations` (TypeScript), PostgreSQL (`reservas.outbox_asistencia`), Message Broker (RabbitMQ), Servicio `certificates` (Python/FastAPI), Servicio `catalog` (gRPC). |
+| **Propósito** | Garantizar que únicamente los estudiantes cuya asistencia presencial/virtual sea validada mediante su ticket reciban un certificado digital verificable en `≤ 10 s`, asegurando consistencia atómica entre la base de datos y el broker de mensajería. |
+| **Visión General** | El personal del evento ingresa `ticketId` y `codigoValidacion` en la vista `CheckIn.tsx`, que invoca `POST /api/reservations/checkin` con la cabecera **`X-Staff-Key`** (comparada con `timingSafeEqual`). En una única **transacción SQL** en PostgreSQL, `reservations` bloquea la fila (`FOR UPDATE`), verifica `codigoValidacion` en tiempo constante, exige `estado = 'confirmada'`, actualiza a `estado = 'asistida'` e inserta el evento en la tabla **`reservas.outbox_asistencia`**. Tras el `COMMIT`, responde `200 OK` de inmediato. Un **publicador asíncrono** despacha los registros pendientes del outbox hacia la cola durable **`asistencias.registradas`** en RabbitMQ usando confirmaciones del broker y `messageId` estable. El servicio **`certificates`** consume la cola (`prefetch=1`, ack manual), obtiene los datos del curso/evento por gRPC `ObtenerEvento`, calcula el `diploma_id` (`ACX-AAAA-DIP-NNNNN`) y la firma `HMAC-SHA256`, e inserta el certificado en `estado = 'valido'` con restricción `reserva_id_ref UNIQUE`. |
+| **Tipo** | Primario (Implementado en Fase 3 — Decisión `D11` y `D14`) |
+| **Referencia** | Proyecto Fase 3 — Alcance 2: Emisión de Certificados en Check-in y Outbox Transaccional (`RF-070`, `RF-071`, `RNF-38`). |
+| **Curso típico de eventos** | |
+| **Acciones del usuario (Sistemas Externos)** | **Respuesta del Sistema** |
+| 1. El **Personal del Evento** abre el portal de Check-in e introduce el `ticketId`, el `codigoValidacion` del estudiante y su llave `X-Staff-Key` (`CU12-1`). | 2. El servicio `reservations` verifica `X-Staff-Key` en tiempo constante, consulta el evento por gRPC a `catalog` y abre una transacción en PostgreSQL bloqueando la reserva por `ticketId`. |
+| | 3. `reservations` comprueba que `estado == 'confirmada'` y que `codigoValidacion` coincida, actualiza la reserva a `asistida` con `fecha_asistencia = NOW()`, inserta el evento en `reservas.outbox_asistencia` en la misma transacción y ejecuta `COMMIT`, respondiendo `200 OK` al personal y emitiendo el log `attendance_registered`. |
+| | 4. El **publicador asíncrono de Outbox** reclama los eventos pendientes en lotes acotados, los publica en la cola durable `asistencias.registradas` con `messageId` estable y, tras recibir la confirmación de RabbitMQ, marca `publicado = true` (`CU12-2`). |
+| | 5. El consumidor Pika en **`certificates`** recibe el mensaje, invoca `ObtenerEvento` por gRPC a `catalog` para obtener título, `curso_codigo` y créditos, genera `diploma_id` y `codigo_autenticidad` (`HMAC-SHA256`), persiste el certificado en `certificados.certificado` con `estado = 'valido'`, registra `certificate_issued` en ELK y envía `ACK` al broker (`CU12-3`). |
+| **Cursos Alternativos** | |
+| **Excepción 1a (Llave de personal o código de validación inválido — `401` / `403`)** | Si `X-Staff-Key` es inválida, el middleware rechaza la petición con `401` y emite el log de seguridad `staff_key_rejected`. Si `codigoValidacion` no coincide con el del ticket, la transacción hace rollback y responde `403`/`422` sin modificar la reserva. |
+| **Excepción 2a (Check-in duplicado sobre el mismo ticket — `409`)** | Si la reserva ya se encuentra en estado `asistida`, `POST /api/reservations/checkin` responde `409 Conflict` y no inserta ningún evento adicional en el outbox (`CA-09`). |
+| **Excepción 3a (Caída temporal de RabbitMQ durante el check-in — Resiliencia Outbox `D14`)** | Si RabbitMQ está caído al momento del check-in, la transacción SQL confirma igualmente la asistencia (`200 OK`) y deja el evento durable en `outbox_asistencia`. Cuando el broker se recupera, el publicador asíncrono reenvía el evento y `certificates` emite el diploma sin pérdida de datos. |
+| **Excepción 4a (Reentrega de mensaje AMQP — Consumidor idempotente)** | Si un mensaje se entrega más de una vez (entrega *at-least-once*), `certificates` detecta la colisión en la restricción `reserva_id_ref UNIQUE`, evita duplicar el certificado y envía `ACK` de forma segura. |
+
+
+---
+---
+
+
+* CDU-14 (CU13 — Fase 3): Auditar eventos de negocio, trazabilidad distribuida y accesos no autorizados en Kibana (Stack ELK)
+
+```mermaid
+flowchart LR
+  subgraph GKE["GKE Autopilot (ns: yousac)"]
+    GW["api-gateway
+(pino JSON + TRUST_PROXY_HOPS=2)"]
+    ID["identity-service
+(pino JSON login_failed)"]
+    ACX["academix-service
+(slog JSON ECS)"]
+    FB1["Filebeat DaemonSet
+(readOnly /var/log, non-root)"]
+    GW & ID & ACX --> FB1
+  end
+  subgraph K3S["K3s Academix + VMs"]
+    SVCS["catalog / reservations /
+worker / certificates
+(pino & structlog JSON)"]
+    FB2["Filebeat DaemonSet
++ systemd Filebeat"]
+    SVCS --> FB2
+  end
+  subgraph OBS["obs-vm (e2-standard-2 / Docker Compose)"]
+    LS["Logstash :5044
+(TLS PKCS#8 + filtro campos sensibles)"]
+    ES[("Elasticsearch :9200
+ILM: logs-7d / audit-30d")]
+    KB["Kibana :5601
+Dashboard Operación y Seguridad"]
+    NG["Nginx :443
+TLS + Basic Auth"]
+    LS --> ES --> KB --> NG
+  end
+  FB1 -->|"Beats TLS :5044"| LS
+  FB2 -->|"Beats TLS :5044"| LS
+```
+
+### **Descripción**
+
+| Campo | Descripción |
+| :--- | :--- |
+| **Identificador caso de uso** | **CU13 (Fase 3)** |
+| **Nombre del caso de uso** | **Auditar eventos de negocio, trazabilidad distribuida y accesos no autorizados en Kibana (Stack ELK)** |
+| **Actores** | Administrador de TI / DevOps, Filebeat (DaemonSets en GKE/K3s y demonios systemd en VMs), Logstash (`:5044` TLS), Elasticsearch (`:9200` ILM), Kibana (`:5601`) detrás de Nginx (`:443` TLS + Basic Auth). |
+| **Propósito** | Centralizar en tiempo real (`≤ 30 s`) los logs de todos los contenedores y máquinas virtuales de YoUSAC y Academix, permitiendo filtrar por severidad, auditar intentos de acceso no autorizados con la IP real del cliente y rastrear transacciones entre plataformas mediante `correlation_id`. |
+| **Visión General** | Los contenedores en GKE Autopilot (`ns: yousac`) y K3s (`ns: academix`) emiten logs en stdout/stderr que son recolectados por **Filebeat 8.15.0 DaemonSet** (montando `/var/log/containers` en modo `readOnly` sin privilegios en Autopilot) y enviados con cifrado TLS (`ca.crt`) hacia **Logstash (`:5044`)** en `obs-vm`. Logstash normaliza `log.level` (`INFO`, `WARN`, `ERROR`), elimina campos sensibles por defensa en profundidad (`password`, `token`, `cookie`, `codigoValidacion`, `x-staff-key`) y etiqueta los eventos con `event.category` en `["audit", "authentication", "authorization"]` para indexarlos tanto en **`audit-YYYY.MM.dd`** (retención ILM de `30 días`) como en **`yousac-logs-YYYY.MM.dd`** o **`academix-logs-YYYY.MM.dd`** (retención ILM de `7 días`). **Kibana** importa automáticamente los *data views* y el dashboard *"YoUSAC + Academix — Operación y Seguridad"*. |
+| **Tipo** | Primario (Gobernanza y Observabilidad Unificada — Fase 3) |
+| **Referencia** | Proyecto Fase 3 — Requisitos Stack ELK (`RF-076` a `RF-079`, `RNF-39` a `RNF-41`). |
+| **Curso típico de eventos** | |
+| **Acciones del usuario (Sistemas Externos)** | **Respuesta del Sistema** |
+| 1. Los microservicios de **YoUSAC** y **Academix** procesan peticiones de negocio o intentos de autenticación, propagando `X-Correlation-Id` / `x-correlation-id` (`CU13-1`). | 2. Cada servicio escribe en stdout una línea JSON conforme al contrato ECS (`@timestamp`, `log.level`, `service.name`, `service.system`, `correlation_id`, `event.category`, `event.action`, `source.ip`). |
+| | 3. Los **Filebeat DaemonSets** (GKE y K3s) y agentes `systemd` (VMs) leen los contenedores, decodifican el JSON (`decode_json_fields`), enriquecen con metadata de Kubernetes y transmiten los lotes por **TLS (`:5044`)** hacia Logstash en `obs-vm`. |
+| | 4. **Logstash** sanea posibles secretos, clasifica la severidad en mayúsculas y envía cada documento a **Elasticsearch**, que aplica las políticas ILM `logs-7d` y `audit-30d`. |
+| 5. El **Administrador de TI / DevOps** ingresa a `https://<OBS_VM_EXTERNAL_IP>/` autenticándose con **Basic Auth** en Nginx y abre el dashboard *"YoUSAC + Academix — Operación y Seguridad"* (`CU13-2`). | 6. **Kibana** presenta los 7 paneles: eventos por severidad (`INFO`/`WARN`/`ERROR`), errores top-N por servicio, línea de tiempo y tabla de intentos de acceso no autorizados (`login_failed`, `access_denied`, `integration_token_rejected`, `staff_key_rejected`) con `source.ip` real, top IPs con fallos, búsqueda de auditoría (`audit-*`), métricas de reservas/certificados y salud de la integración (`duration_ms`, `circuit_opened`). |
+| 7. El **Administrador de TI** filtra en **Discover** por el `correlation_id` de una reserva (`CU13-3`). | 8. **Kibana** retorna en orden cronológico los documentos de `api-gateway`, `academix-service`, `reservations`, `worker` y `certificates` correspondientes a esa misma transacción distribuida (`CA-13`). |
+| **Cursos Alternativos** | |
+| **Excepción 1a (Servicios con logs en texto plano fuera del alcance JSON)** | Cuando Filebeat recolecta líneas no JSON (p. ej. `catalog-service`, `playback-service`, `analytics-service`, Redis, RabbitMQ o Traefik), Logstash aplica `skip_on_invalid_json => true`, asigna `log.level = "INFO"` y conserva el mensaje íntegro junto con `service.name` extraído de Kubernetes. |
+| **Excepción 2a (Filtrado de campos confidenciales en Logstash)** | Si por error un componente incluye `password`, `token`, `authorization`, `cookie`, `codigoValidacion` o `x-staff-key` en el JSON, el filtro `mutate { remove_field => [...] }` de Logstash los purga antes de indexar en Elasticsearch. |
+| **Excepción 3a (Múltiples intentos de login fallidos detrás del Load Balancer de GKE)** | Gracias a `TRUST_PROXY_HOPS=2` en el `api-gateway`, Express resuelve la IP real del cliente desde `X-Forwarded-For` en lugar de la IP interna del balanceador de GCP, permitiendo identificar en Kibana la `source.ip` exacta del atacante (`CA-12`). |
 
 
 
@@ -749,6 +983,36 @@ Topología física de la VM de desarrollo y actores externos:
 - **Despliegue inmutable (Regla R8):** Prohibido el uso de la directiva `build:` en la VM. Las imágenes se descargan directamente desde el Container Registry (`ghcr.io`).
 
 ---
+
+## Síntesis de las 4+1 Vistas de Kruchten en la Fase 3 (YoUSAC ↔ Academix Pass & CertiHub + Stack ELK)
+
+| Vista de Kruchten | Componentes Incorporados en Fase 3 | Contratos y Mecanismos Clave |
+| :--- | :--- | :--- |
+| **Vista Lógica** | Microservicio `academix-service` (Go `:50055`) en YoUSAC; microservicio `certificates` (Python/FastAPI `:3004`) y extensión de `catalog`, `reservations` y `worker` en Academix; páginas `MisReservasPage`, `MisCertificacionesPage` y bloque `TalleresAcademix` en React. | Contrato `backend/proto/academix.proto` (`IntegracionAcademixService`), API REST `/api/academix/*` en Gateway, API `/api/certificates/*` y `/api/reservations/checkin` en Academix, esquemas PostgreSQL `catalogo`, `reservas` (`outbox_asistencia`) y `certificados`. |
+| **Vista de Procesos** | Flujos asíncronos e idempotentes entre ambos clústeres y recolección continua de telemetría de logs. | Reserva asíncrona vía cola durable `reservas.solicitudes` en RabbitMQ (`202 Accepted`); emisión de certificado desacoplada mediante **Outbox Transaccional** (`reservas.outbox_asistencia` → cola `asistencias.registradas`); Circuit Breaker (`sony/gobreaker`), caché Redis con copia `:stale` (`24 h`) y streaming gRPC de PDFs. |
+| **Vista de Desarrollo** | Organización políglota por capas e inyección de dependencias (`cmd/server`, `internal/service`, `internal/clients`, `internal/cache` en Go; `app/routers`, `app/services`, `app/repositories`, `app/messaging` en FastAPI). | Pipeline CI/CD en `.github/workflows/ci-cd.yml` con jobs de pruebas unitarias (`test-academix-service`, `pytest`), construcción multi-servicio hacia `ghcr.io`, Terraform (`infra/terraform/obs-vm.tf`) y playbooks Ansible (`site.yml`, `observability.yml`). |
+| **Vista de Despliegue (Física)** | Tres dominios de ejecución en GCP interconectados por HTTPS y Beats TLS: (1) **GKE Autopilot** (`yousac-gke`, `ns: yousac`), (2) **K3s** (`vm-production-k3s`, `ns: academix` y `ns: logging`), y (3) **`obs-vm`** (`e2-standard-2` con Docker Compose `/opt/elk`). | Comunicación saliente GKE → K3s por HTTPS (`:443`) con JWT `HS256` (`sub=carné`); recolección de logs desde Filebeat DaemonSets (GKE y K3s) y `systemd` (VMs) hacia Logstash (`:5044` TLS PKCS#8) → Elasticsearch (`127.0.0.1:9200` ILM) → Kibana (`127.0.0.1:5601`) → Nginx (`:443` TLS + Basic Auth). |
+| **Vista de Escenarios (+1)** | Casos de uso integrados `CU10` a `CU13` y criterios de aceptación `CA-01` a `CA-15`. | Trazabilidad extremo a extremo con `correlation_id` desde el navegador hasta el worker y el emisor de certificados, auditable en Kibana en `≤ 30 s`. |
+
+---
+
+## Vista de Despliegue (Física) — Integración Fase 3 (GKE Autopilot + K3s Academix + Stack ELK en `obs-vm`)
+
+> Para consultar los procedimientos paso a paso de aprovisionamiento con Terraform, configuración automatizada con Ansible, despliegue en K3s y GKE Autopilot, variables de entorno y comandos de verificación, revise el **[Manual de Despliegue Completo (Fase 3 + Stack ELK)](docs/Manual_Despliegue.md)** y el **[Manual de Uso del Sistema](docs/MANUAL_DE_USO.md)**.
+
+![Vista de Despliegue Fase 3 y Stack ELK](img/Vista_Despliegue_Fase3_ELK.png)
+
+### Flujo de Aprovisionamiento y Despliegue Automatizado (Terraform + Ansible + K3s + GKE)
+
+![Flujo de Aprovisionamiento y Despliegue Fase 3](img/Flujo_Despliegue_Fase3_ELK.png)
+
+| Dominio / Nodo Físico | Componentes Desplegados | Decisiones de Seguridad y Resiliencia | RNF que satisface |
+| :--- | :--- | :--- | :--- |
+| **GKE Autopilot (`yousac-gke`, `ns: yousac`)** | `api-gateway` (`TRUST_PROXY_HOPS=2`), `academix-service` (Go `:50055`), `identity-service` (`:50051`), `catalog-service`, `playback-service`, `analytics-service`, `federation-service`, `redis:7-alpine`, sidecar `cloud-sql-proxy` → Cloud SQL MySQL 8.0, y `filebeat` DaemonSet (`ns: yousac`). | `academix-service` opera sin base de datos propia (*stateless*), firma JWT `HS256` (`exp ≤ 5 min`), protege llamadas salientes con timeout (`3 s`), Circuit Breaker y caché Redis `:stale` (`24 h`). Filebeat corre sin privilegios (`readOnly: true` sobre `/var/log/containers` y `emptyDir`). | RNF-34, RNF-35, RNF-36, RNF-37, RNF-40, RNF-42, RNF-44 |
+| **Clúster K3s (`vm-production-k3s`, `ns: academix` y `ns: logging`)** | Ingress Traefik (`:80/:443` + `cert-manager` Let's Encrypt), `catalog` (`:3001`/`:50051`), `reservations` (`:3002` + Outbox), `worker` (`:3003`), `certificates` (FastAPI `:3004`), `rabbitmq:3.13`, `postgres:16`, y `filebeat` DaemonSet (`ns: logging`) + Filebeat `systemd`. | Check-in atómico en PostgreSQL con tabla `reservas.outbox_asistencia` y publicación asíncrona confirmada hacia `asistencias.registradas`; emisión idempotente de diplomas con firma `HMAC-SHA256` y PDF `ReportLab` con QR. | RNF-35, RNF-38, RNF-40, RNF-43, RNF-44 |
+| **VM de Observabilidad (`obs-vm`, `e2-standard-2`, `/opt/elk`)** | Contenedores Docker Compose: `logstash` (`:5044` Beats TLS con llave PKCS#8), `elasticsearch` (`127.0.0.1:9200`, `xpack.security.enabled=true`, heap `2 GB`), `kibana` (`127.0.0.1:5601`) y `nginx` (`:443` TLS + Basic Auth). | Firewall GCP restringe `5044/tcp` exclusivamente al CIDR de pods de GKE (`10.20.0.0/14`) e IPs públicas de las VMs de Academix; `9200` y `5601` escuchan solo en `loopback`; políticas ILM `logs-7d` y `audit-30d` purgan índices automáticamente. | RNF-39, RNF-40, RNF-41, RNF-42, RNF-44 |
+
+---
 ---
 
 
@@ -788,7 +1052,11 @@ Justificación técnica de las decisiones de infraestructura, observabilidad, ca
 |---|---|---|---|---|---|
 | **Terraform** (IaC) | Describe en archivos `.tf` la VPC, subredes pública y privada, Cloud NAT, firewall, IP global estática y el clúster GKE Autopilot de YoUSAC. El estado vive en un bucket de GCS con prefijo propio y bloqueo. El bucket de Material Adjunto se adopta con `import`. | La consigna prohíbe crear recursos por consola. Un archivo declarativo es versionable, revisable en un PR y **idempotente**: aplicarlo dos veces no duplica nada. El estado remoto permite que el runner efímero de GitHub Actions sepa qué ya existe. | Reproducir el entorno completo desde cero con un tag, evitar la deriva entre lo desplegado y lo documentado, y poder destruir y recrear el ambiente para ahorrar costo. | Consola web (no reproducible ni auditable); scripts `gcloud` imperativos (no detectan cambios ni deriva); Deployment Manager (específico de GCP y en desuso). |  YoUSAC y Academix, con estados separados |
 | **Ansible** | Configura de forma desatendida lo que Terraform crea. En YoUSAC aplica Secrets, ConfigMap, Deployments, Services, Redis con PVC e Ingress en GKE con el módulo `kubernetes.core`. En Academix instala Docker, Docker Compose, K3s, usuarios de despliegue y SSH seguro en las 2 VMs. | Terraform aprovisiona recursos pero no es la herramienta adecuada para configurar su interior. Ansible no necesita agente, es declarativo y reejecutable, y los secretos llegan por variables de entorno sin escribirse en el repo. | Dejar los entornos listos y homogéneos sin pasos manuales, y separar responsabilidades: Terraform crea, Ansible configura y despliega. | Scripts bash con `envsubst` (frágiles, sin control de estado); Helm (más piezas para una app de tamaño académico); configurar a mano por SSH (no reproducible). | implementado |
-| **ELK Stack** | Elasticsearch, un recolector de logs (Fluent Bit como DaemonSet) y Kibana para centralizar los logs de todos los pods de YoUSAC. | Con 8 servicios y 2 réplicas cada uno, `kubectl logs` pod por pod no escala: hay que correlacionar una petición que cruza gateway, gRPC y base de datos. Los logs de un pod se pierden al reiniciarse. | Buscar y correlacionar errores entre servicios, auditar eventos (login, descargas, federación) y diagnosticar fallas después de ocurridas. | Solo `kubectl logs` (efímero, sin búsqueda); Cloud Logging (válido, pero acopla la observabilidad a GCP); Loki (más ligero, pero la consigna pide ELK). | 🔲 Por implementar |
+| **ELK Stack + Filebeat (`D7`, `D8`, `D9`)** | **Elasticsearch 8.15.0**, **Logstash 8.15.0** (`:5044` TLS con llave PKCS#8) y **Kibana 8.15.0** detrás de **Nginx (`:443` TLS + Basic Auth)** en una VM dedicada **`obs-vm` (`e2-standard-2`)** aprovisionada con Terraform y configurada con Ansible (`observability.yml`). Recolección mediante **Filebeat 8.15.0 DaemonSet sin privilegios** en GKE Autopilot (`/var/log/containers` en `readOnly`, registro en `emptyDir`), DaemonSet en K3s y servicio `systemd` en VMs. | GKE Autopilot no es adecuado para alojar Elasticsearch (heap fijo y almacenamiento) y prohíbe contenedores privilegiados, pero permite montar `/var/log` en solo lectura. Además, `obs-vm` con IP estática y firewall acotado recibe por `:5044` TLS los logs tanto de GKE como del clúster K3s de Academix ubicado en otro proyecto GCP. | Centralizar el 100 % de los logs en `≤ 30 s`, auditar accesos fallidos (`login_failed`, `access_denied`) con IP real, correlacionar trazas entre sistemas mediante `correlation_id` y aplicar retención automática ILM (`logs-7d` y `audit-30d`). | Fluent Bit privilegiado (rechazado por GKE Autopilot sin allowlist); Elasticsearch dentro de Autopilot (costo y restricciones de kernel/memoria); solo `kubectl logs` (efímero y sin correlación). | ✅ Implementado (`obs-vm` + GKE + K3s) |
+| **`academix-service` (`D1`, `D2`, `D3`, `D4`)** | Microservicio *stateless* en **Go 1.23** expuesto por **gRPC en `:50055`** dentro de YoUSAC, sin base de datos propia. Resuelve el carné en `identity-service` (`GetPerfil`), firma un **JWT efímero `HS256`** (`sub=carné`, `exp ≤ 5 min`), une cursos por `curso.codigo` (`MADISC`, `AED`, `POO`, `BD1`, `SO1`, `RC1`), cachea talleres en Redis (`TTL 60 s` + copia `:stale` `24 h`) y protege las llamadas HTTP hacia Academix con timeout (`3 s`), reintentos y **Circuit Breaker (`sony/gobreaker`)**. | La integración saliente requiere resiliencia (caché, timeouts, circuit breaker y transformación de identidad) concentrada en un único punto que respete la regla de comunicación interna por **gRPC** desde el API Gateway y no confunda responsabilidades con `federation-service`. | Permitir que el estudiante consulte talleres, reserve cupo con `Idempotency-Key` y descargue certificados PDF por streaming sin que una caída de Academix degrade el reproductor de video de YoUSAC. | Llamar a Academix directo desde el frontend (expone secretos y rompe CORS/autenticación); llamar por HTTP desde el API Gateway sin servicio gRPC (viola la arquitectura interna gRPC); compartir base de datos entre sistemas (acoplamiento prohibido). | ✅ Implementado |
+| **Servicio `certificates` y Emisión en Check-in (`D5`, `D6`, `D11`)** | Nuevo microservicio en **Python 3.12 + FastAPI (`:3004`)** en Academix (CertiHub) con esquema propio `certificados` en PostgreSQL (`psycopg` sin joins entre esquemas). Consume la cola `asistencias.registradas`, consulta `catalog` por gRPC (`ObtenerEvento`), emite diplomas únicamente tras el **check-in del ticket**, firma códigos de autenticidad con **`HMAC-SHA256`** y genera PDFs bajo demanda con **`ReportLab` + QR** hacia el verificador público. | Emitir el certificado al confirmar la reserva certificaría a quien reservó pero no asistió; emitirlo en el check-in valida un hecho comprobado usando el `codigoValidacion` del ticket. Python + `ReportLab` resuelve la generación gráfica del PDF y el código QR sin dependencias pesadas. | Entregar al estudiante en su Billetera de YoUSAC (`≤ 10 s` tras el check-in) un diploma descargable en PDF y verificable públicamente sin sesión ni exposición de datos sensibles. | Emitir al reservar (certifica inasistencias); emitir por lote al final del semestre (no demostrable en tiempo real); almacenar PDFs pregenerados en disco (costo e inconsistencia si cambia el estado a `revocado`). | ✅ Implementado |
+| **Outbox Transaccional de Asistencia (`D14`)** | Tabla `reservas.outbox_asistencia` en PostgreSQL escrita en la **misma transacción SQL** que actualiza la reserva a `estado = 'asistida'` durante `POST /reservations/checkin`, acompañada de un publicador asíncrono con confirmaciones de RabbitMQ (`messageId` estable) hacia `asistencias.registradas` y deduplicación por `reserva_id_ref UNIQUE` en `certificates`. | PostgreSQL y RabbitMQ no comparten una transacción atómica: publicar antes del `COMMIT` podría emitir un diploma si SQL falla, y publicar después sin outbox perdería el certificado si RabbitMQ está caído durante el check-in. | Garantizar entrega *at-least-once* sin pérdida de certificados aunque el broker sufra caídas transitorias, respondiendo `200 OK` al personal inmediatamente después del `COMMIT`. | Publicación directa sin outbox (pierde el evento de asistencia si RabbitMQ falla tras el `COMMIT`); transacciones distribuidas XA/2PC (complejidad y bloqueo entre motores); aplicar outbox a solicitudes de reserva (descartado: allí se mantiene `503 Retry-After` inmediato). | ✅ Implementado |
+| **Trazabilidad `correlation_id` y `TRUST_PROXY_HOPS` (`D12`, `D13`)** | Middleware en `api-gateway` que genera o preserva `X-Correlation-Id`, lo inyecta en la metadata gRPC (`x-correlation-id`) hacia los microservicios y lo propaga hasta RabbitMQ; configuración `TRUST_PROXY_HOPS=2` en GKE (`1` en Compose con Caddy). | Detrás del Load Balancer externo de GKE hay dos saltos de proxy antes de Express; sin `TRUST_PROXY_HOPS=2`, `req.ip` e `ip_origen` registraban la IP interna del balanceador en vez de la del cliente. | Auditar con precisión la IP real en intentos de login fallidos (`CA-12`) y reconstruir en Kibana la traza completa de una reserva a través de los 5 servicios (`CA-13`) sin alterar los mensajes `.proto` existentes. | Pasar `correlation_id` dentro de cada mensaje `.proto` (obligaría a romper y regenerar todos los contratos existentes); dejar `trust proxy` desactivado (oculta la IP real del atacante en auditoría). | ✅ Implementado |
 | **Prometheus** | Recolector de métricas por *scraping* de `/metrics` de pods y nodos, con serie temporal y reglas de alerta. En Academix se despliega con un HelmChart de K3s y se verifica que los *targets* estén arriba. | Un modelo *pull* encaja con Kubernetes: descubre pods solo y no exige que cada servicio sepa dónde reportar. Permite alertar por estado real (disponibilidad, reinicios, consumo). | Medir la salud y la capacidad de los servicios y disparar alertas antes de que un usuario note la falla; base cuantitativa para dimensionar réplicas y recursos. | Solo Cloud Monitoring (menos portable); agentes *push* tipo StatsD (más configuración por servicio); sin métricas (decidir a ciegas). | implementado |
 | **Grafana** | Visualización de las métricas de Prometheus con dashboards provisionados desde código (infraestructura y negocio). | Los datos de Prometheus son difíciles de leer en crudo. Provisionar dashboards como código evita configurarlos a mano en la interfaz y los hace reproducibles con cada despliegue. | Dar a quien opera y a quien evalúa una vista única del estado del sistema: CPU y memoria por pod, reinicios, solicitudes y, en el negocio, uso del catálogo y reproducciones. | Gráficas manuales en la consola de GCP (no versionadas); Kibana para métricas (no es su fortaleza). | implementado |
 | **Smoke Tests** | Verificaciones rápidas después del despliegue: la URL pública responde 200 por HTTPS, la API de federación contesta y un login de prueba funciona; si fallan, el job falla y se revierte con `kubectl rollout undo`. En Academix son `curl` con reintentos y espera a que el certificado esté listo. | Los tests unitarios prueban código en aislamiento, no que el entorno desplegado funcione de punta a punta (Ingress, certificado, secretos, conexión a Cloud SQL). Un Deployment puede quedar «Running» y aun así devolver errores. | Detectar al instante un despliegue roto antes de que lo vea un usuario, y que el pipeline tenga un criterio objetivo de éxito. | Verificación manual (lenta y olvidable); basarse solo en `rollout status` (no prueba la ruta completa); tests E2E completos (más lentos y frágiles para cada despliegue). | implementado |
@@ -831,4 +1099,4 @@ Análisis de dónde, cómo y por qué se aplicaron los cinco principios en los m
 
 El proyecto demuestra que un diseño desacoplado permite escalar y desplegar cada módulo por separado, y que la infraestructura reproducible desde un tag reduce los errores manuales. La federación se integró sin modificar los servicios existentes, gracias a un servicio de integración y a un identificador sintético que reutiliza notas, marcadores y avance.
 
-El diseño aplica los principios SOLID, aunque en forma parcial en tres puntos que quedaron documentados (ramas en el gateway, una excepción en la interfaz y un cliente sin interfaz inyectable). Quedan como trabajo futuro la **cobertura de pruebas del 75 %**, los **smoke tests** y la **telemetría** (Prometheus, Grafana y ELK) en YoUSAC, que ya existen parcialmente en Academix, y la integración concreta con Academix Pass.
+El diseño aplica los principios SOLID tanto en la federación de catálogos como en la integración nativa de la Fase 3 con **Academix Pass & CertiHub** (`academix-service` en Go `:50055` con interfaces segregadas `WorkshopProvider`, `ReservationGateway`, `CertificateProvider`, `ProfileProvider` y `Cache`; `certificates` en Python/FastAPI `:3004` con protocolos inyectables y generación de PDFs desacoplada). Con la culminación de la Fase 3, quedan implementados y verificados la integración completa de talleres, reservas asíncronas e idempotentes, check-in con **Outbox Transaccional** en PostgreSQL, emisión y descarga de certificados con firma **HMAC-SHA256** y QR en la Billetera de YoUSAC, la **cobertura de pruebas unitarias ≥ 75 %** y la observabilidad unificada mediante el **Stack ELK (`obs-vm`) + Filebeat DaemonSets** en GKE Autopilot y K3s.
