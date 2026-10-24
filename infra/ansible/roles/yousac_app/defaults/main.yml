@@ -16,5 +16,8 @@ gcs_project_id: "{{ lookup('env', 'GCS_PROJECT_ID') }}"
 # Federacion: API del grupo aliado (la URL es config; la llave es secreto).
 federation_peer_url: "{{ lookup('env', 'FEDERATION_PEER_URL') }}"
 
+# Puerto gRPC de academix-service (Deployment, Service y ACADEMIX_SERVICE_URL).
+academix_port: 50055
+
 # Tiempo maximo de espera de cada Deployment (segundos).
 rollout_timeout: 600

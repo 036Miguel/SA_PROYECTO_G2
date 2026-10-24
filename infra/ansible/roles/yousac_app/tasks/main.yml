@@ -115,7 +115,16 @@
   when: lookup('env', 'FEDERATION_PEER_KEY') | length > 0
   no_log: true
 
-- name: Secret academix-secrets (credenciales de Academix, opcional)
+# Credenciales de Academix: o ambas o ninguna. Una sola es una mala
+# configuracion; ninguna deja el servicio degradado (sin integracion).
+- name: Validar credenciales de Academix (ambas o ninguna)
+  ansible.builtin.fail:
+    msg: >-
+      Configuracion incompleta de Academix: defina ACADEMIX_BASE_URL y
+      ACADEMIX_JWT_SECRET juntas, o ninguna de las dos.
+  when: (lookup('env', 'ACADEMIX_BASE_URL') | length > 0) != (lookup('env', 'ACADEMIX_JWT_SECRET') | length > 0)
+
+- name: Secret academix-secrets (credenciales de Academix)
   kubernetes.core.k8s:
     state: present
     definition:
@@ -130,6 +139,24 @@
     - lookup('env', 'ACADEMIX_BASE_URL') | length > 0
     - lookup('env', 'ACADEMIX_JWT_SECRET') | length > 0
   no_log: true
+
+- name: Retirar academix-secrets si no hay credenciales (evita un Secret viejo)
+  kubernetes.core.k8s:
+    state: absent
+    api_version: v1
+    kind: Secret
+    name: academix-secrets
+    namespace: "{{ namespace }}"
+  when:
+    - lookup('env', 'ACADEMIX_BASE_URL') | length == 0
+    - lookup('env', 'ACADEMIX_JWT_SECRET') | length == 0
+
+- name: Aviso de integracion con Academix degradada
+  ansible.builtin.debug:
+    msg: "ACADEMIX_BASE_URL y ACADEMIX_JWT_SECRET vacias: la integracion con Academix correra degradada (talleres vacios, reservas no disponibles)."
+  when:
+    - lookup('env', 'ACADEMIX_BASE_URL') | length == 0
+    - lookup('env', 'ACADEMIX_JWT_SECRET') | length == 0
 
 - name: Secret ghcr-pull-secret (descarga de imagenes privadas de GHCR)
   kubernetes.core.k8s:

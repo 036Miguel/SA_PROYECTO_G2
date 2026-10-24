@@ -16,6 +16,10 @@ spec:
     metadata:
       labels:
         app: academix-service
+      annotations:
+        # Cambia (sin exponer los valores) cuando se rotan las credenciales de
+        # Academix: el env se lee al arrancar y sin esto los pods no se reinician.
+        checksum/academix-secrets: "{{ ((lookup('env', 'ACADEMIX_BASE_URL') ~ '|' ~ lookup('env', 'ACADEMIX_JWT_SECRET')) | hash('sha256')) if (lookup('env', 'ACADEMIX_BASE_URL') | length > 0 and lookup('env', 'ACADEMIX_JWT_SECRET') | length > 0) else '' }}"
     spec:
       imagePullSecrets:
         - name: ghcr-pull-secret
@@ -23,12 +27,13 @@ spec:
         - name: academix-service
           image: {{ registry }}/academix-service:{{ image_tag }}
           ports:
-            - containerPort: 50055
+            - containerPort: {{ academix_port }}
           env:
             - name: PORT
-              value: "50055"
+              value: "{{ academix_port }}"
             - name: SERVICE_ENV
-              value: "prod"
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: SERVICE_ENV }
             - name: IDENTITY_GRPC_ADDR
               valueFrom:
                 configMapKeyRef: { name: app-config, key: IDENTITY_SERVICE_URL }
@@ -56,13 +61,13 @@ spec:
           # Probe gRPC nativo: el servicio registra el health service estandar.
           livenessProbe:
             grpc:
-              port: 50055
+              port: {{ academix_port }}
             initialDelaySeconds: 15
             periodSeconds: 15
             failureThreshold: 3
           readinessProbe:
             grpc:
-              port: 50055
+              port: {{ academix_port }}
             initialDelaySeconds: 5
             periodSeconds: 10
             failureThreshold: 3
@@ -77,5 +82,5 @@ spec:
   selector:
     app: academix-service
   ports:
-    - port: 50055
-      targetPort: 50055
+    - port: {{ academix_port }}
+      targetPort: {{ academix_port }}
