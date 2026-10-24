@@ -64,6 +64,28 @@ export function reducirReserva(estado: EstadoReservaUI, accion: AccionReserva): 
   }
 }
 
+const HEX = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'));
+
+/**
+ * Idempotency-Key de un clic (el gateway exige ^[A-Za-z0-9_-]{8,128}$).
+ * crypto.randomUUID solo existe en contextos seguros (HTTPS/localhost), asi
+ * que se cae a getRandomValues (UUID v4, RFC 4122) y, si ni eso existe, a un
+ * token no criptografico: la llave solo evita duplicar la misma intencion de
+ * clic, no es un secreto, y es preferible a que el boton no haga nada.
+ */
+export function generarLlaveIdempotencia(c: Partial<Crypto> | undefined = globalThis.crypto): string {
+  if (typeof c?.randomUUID === 'function') return c.randomUUID();
+  if (typeof c?.getRandomValues === 'function') {
+    const b = c.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    const h = Array.from(b, (x) => HEX[x]);
+    return `${h.slice(0, 4).join('')}-${h.slice(4, 6).join('')}-${h.slice(6, 8).join('')}-${h.slice(8, 10).join('')}-${h.slice(10).join('')}`;
+  }
+  const azar = () => Math.random().toString(36).slice(2).padEnd(10, '0').slice(0, 10);
+  return `k-${Date.now().toString(36)}-${azar()}-${azar()}`;
+}
+
 export interface DependenciasReserva {
   solicitar(eventoId: string, idempotencyKey: string): Promise<AcademixResult<ReservaAceptada>>;
   obtener(trackingId: string): Promise<AcademixResult<ReservaAcademix>>;
@@ -83,7 +105,7 @@ export interface ControladorReserva {
 }
 
 export function crearControladorReserva(deps: DependenciasReserva): ControladorReserva {
-  const generarLlave = deps.generarLlave ?? (() => crypto.randomUUID());
+  const generarLlave = deps.generarLlave ?? (() => generarLlaveIdempotencia());
   const intervaloMs = deps.intervaloMs ?? INTERVALO_POLLING_MS;
   const timeoutMs = deps.timeoutMs ?? TIMEOUT_POLLING_MS;
 
@@ -110,16 +132,37 @@ export function crearControladorReserva(deps: DependenciasReserva): ControladorR
     deps.onCambio(estado);
   }
 
+  const ERROR_INESPERADO: AcademixError = {
+    kind: 'error',
+    status: 0,
+    message: 'No se pudo completar la solicitud con Academix.',
+  };
+
+  // Cualquier excepcion inesperada deja la UI en `fallida` (con reintento)
+  // en lugar de colgada en "enviando"/"pendiente" o de un rechazo no manejado.
+  function fallar(gen: number) {
+    detenerTimers();
+    try {
+      despachar(gen, { tipo: 'fallo_envio', error: ERROR_INESPERADO });
+    } catch {
+      // onCambio fallo al notificar; no hay mas que hacer.
+    }
+  }
+
   function consultar(gen: number, trackingId: string) {
     timerPoll = setTimeout(async () => {
-      const r = await deps.obtener(trackingId);
-      if (gen !== generacion) return;
-      // Un error transitorio no corta el polling; el tope de 30 s si.
-      if (r.ok) despachar(gen, { tipo: 'actualizada', reserva: r.data });
-      if (estado.fase === 'pendiente') {
-        consultar(gen, trackingId);
-      } else {
-        detenerTimers();
+      try {
+        const r = await deps.obtener(trackingId);
+        if (gen !== generacion) return;
+        // Un error transitorio no corta el polling; el tope de 30 s si.
+        if (r.ok) despachar(gen, { tipo: 'actualizada', reserva: r.data });
+        if (estado.fase === 'pendiente') {
+          consultar(gen, trackingId);
+        } else {
+          detenerTimers();
+        }
+      } catch {
+        fallar(gen);
       }
     }, intervaloMs);
   }
@@ -127,20 +170,29 @@ export function crearControladorReserva(deps: DependenciasReserva): ControladorR
   async function ejecutar(eventoId: string, llave: string) {
     detenerTimers();
     const gen = ++generacion;
-    despachar(gen, { tipo: 'enviar' });
-    const r = await deps.solicitar(eventoId, llave);
-    if (gen !== generacion) return;
-    if (!r.ok) {
-      despachar(gen, { tipo: 'fallo_envio', error: r.error });
-      return;
+    try {
+      despachar(gen, { tipo: 'enviar' });
+      const r = await deps.solicitar(eventoId, llave);
+      if (gen !== generacion) return;
+      if (!r.ok) {
+        despachar(gen, { tipo: 'fallo_envio', error: r.error });
+        return;
+      }
+      const trackingId = r.data.trackingId;
+      if (typeof trackingId !== 'string' || trackingId === '') {
+        fallar(gen);
+        return;
+      }
+      despachar(gen, { tipo: 'aceptada', trackingId });
+      timerTope = setTimeout(() => {
+        clearTimeout(timerPoll);
+        despachar(gen, { tipo: 'tiempo_agotado' });
+        generacion++;
+      }, timeoutMs);
+      consultar(gen, trackingId);
+    } catch {
+      fallar(gen);
     }
-    despachar(gen, { tipo: 'aceptada', trackingId: r.data.trackingId });
-    timerTope = setTimeout(() => {
-      clearTimeout(timerPoll);
-      despachar(gen, { tipo: 'tiempo_agotado' });
-      generacion++;
-    }, timeoutMs);
-    consultar(gen, r.data.trackingId);
   }
 
   return {

@@ -1,0 +1,29 @@
+# Gestionado por Ansible (rol filebeat). No editar a mano.
+filebeat.inputs:
+  - type: filestream
+    id: docker-containers
+    paths:
+      - {{ filebeat_container_logs_path }}
+    parsers:
+      - container: ~
+
+processors:
+  - add_docker_metadata:
+      host: "unix:///var/run/docker.sock"
+
+# Campos de origen; Logstash los usa para enrutar el indice.
+fields_under_root: true
+fields:
+  service:
+    system: {{ filebeat_service_system }}
+    environment: {{ filebeat_service_environment }}
+
+output.logstash:
+  hosts: ["{{ obs_logstash_host }}:{{ obs_logstash_port }}"]
+  ssl:
+    enabled: true
+    certificate_authorities: ["{{ filebeat_ca_dest }}"]
+    verification_mode: full
+
+logging.level: info
+logging.to_files: true

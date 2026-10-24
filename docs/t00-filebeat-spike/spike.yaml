@@ -1,0 +1,136 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: t00-filebeat-20261023-a7f4
+  namespace: yousac
+  labels:
+    app.kubernetes.io/instance: t00-filebeat-20261023-a7f4
+data:
+  filebeat.yml: |
+    path.data: /usr/share/filebeat/data
+    path.logs: /tmp/filebeat
+    filebeat.inputs:
+      - type: filestream
+        id: t00-identity-read-proof
+        enabled: true
+        paths:
+          - /var/log/containers/identity-service-*_yousac_*.log
+        prospector.scanner.symlinks: true
+        prospector.scanner.check_interval: 5s
+        harvester_limit: 1
+        message_max_bytes: 16384
+        parsers:
+          - container:
+              format: auto
+              stream: all
+    processors:
+      - fingerprint:
+          fields: [message]
+          target_field: t00.message_hash
+          method: sha256
+          encoding: hex
+          ignore_missing: false
+      - include_fields:
+          fields: ["@timestamp", log.file.path, t00.message_hash]
+    queue.mem:
+      events: 128
+      flush.min_events: 32
+      flush.timeout: 1s
+    output.console:
+      enabled: true
+      pretty: false
+    logging.level: warning
+    logging.to_stderr: true
+    logging.to_files: false
+    logging.metrics.enabled: false
+    monitoring.enabled: false
+    http.enabled: false
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: t00-filebeat-20261023-a7f4
+  namespace: yousac
+  labels:
+    app.kubernetes.io/instance: t00-filebeat-20261023-a7f4
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: t00-filebeat-20261023-a7f4
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: t00-filebeat-20261023-a7f4
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      hostPID: false
+      hostIPC: false
+      hostNetwork: false
+      terminationGracePeriodSeconds: 20
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        runAsNonRoot: false
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchFields:
+                  - key: metadata.name
+                    operator: In
+                    values: [gk3-yousac-gke-pool-1-1b1d9c1c-q7vw]
+      containers:
+        - name: filebeat
+          image: docker.elastic.co/beats/filebeat:8.19.18
+          imagePullPolicy: IfNotPresent
+          command: [/usr/share/filebeat/filebeat]
+          args: [-e, -c, /etc/filebeat/filebeat.yml]
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+              ephemeral-storage: 128Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+              ephemeral-storage: 256Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/filebeat
+              readOnly: true
+            - name: host-logs
+              mountPath: /var/log
+              readOnly: true
+            - name: registry
+              mountPath: /usr/share/filebeat/data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: t00-filebeat-20261023-a7f4
+            defaultMode: 420
+        - name: host-logs
+          hostPath:
+            path: /var/log
+            type: Directory
+        - name: registry
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi

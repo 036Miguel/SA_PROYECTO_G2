@@ -1,0 +1,5 @@
+---
+- name: Reiniciar filebeat
+  ansible.builtin.service:
+    name: filebeat
+    state: restarted

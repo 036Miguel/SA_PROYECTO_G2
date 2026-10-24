@@ -81,8 +81,11 @@ async refresh(
     });
 }
 
-async revoke(presentedRefreshToken: string): Promise<void> {
+/** Revoca la sesion; devuelve el usuario dueno si la sesion estaba activa (para auditoria). */
+async revoke(presentedRefreshToken: string): Promise<number | undefined> {
     const hash = this.refreshTokenUtil.hash(presentedRefreshToken);
+    const sesion = await this.sessionRepository.findActiveByHash(hash);
     await this.sessionRepository.revokeByHash(hash);
+    return sesion?.usuario_id;
 }
 }

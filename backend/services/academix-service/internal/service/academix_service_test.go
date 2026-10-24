@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"strings"
@@ -91,6 +92,61 @@ func TestTalleres_MissPueblaAmbasLlaves(t *testing.T) {
 	if e.academix.Total() != 1 {
 		t.Fatalf("esperada 1 llamada a Academix, hubo %d", e.academix.Total())
 	}
+}
+
+// Solo la indisponibilidad degrada; el resto de errores no se enmascara
+// como catalogo vacio (R3-stale-masks-all-errors).
+func TestTalleres_ErroresNoDegradables(t *testing.T) {
+	t.Run("auth rechazada llega como error (INTERNAL en gRPC)", func(t *testing.T) {
+		e := nuevoEntorno(t)
+		e.academix.ErrTalleres = domain.ErrUpstreamAuth
+		res, err := e.svc.ListarTalleresPorCurso(context.Background(), "AED")
+		if !errors.Is(err, domain.ErrUpstreamAuth) || res.Stale {
+			t.Fatalf("esperado ErrUpstreamAuth sin stale, obtenido %+v err %v", res, err)
+		}
+		if !strings.Contains(e.logs.String(), `"event.action":"academix_request"`) {
+			t.Fatalf("falta log academix_request: %s", e.logs.String())
+		}
+	})
+	t.Run("entrada invalida", func(t *testing.T) {
+		e := nuevoEntorno(t)
+		e.academix.ErrTalleres = fmt.Errorf("%w: cursoCodigo", domain.ErrInvalidInput)
+		res, err := e.svc.ListarTalleresPorCurso(context.Background(), "AED")
+		if !errors.Is(err, domain.ErrInvalidInput) || res.Stale {
+			t.Fatalf("esperado ErrInvalidInput sin stale, obtenido %+v err %v", res, err)
+		}
+	})
+	t.Run("cancelacion del llamante se propaga", func(t *testing.T) {
+		e := nuevoEntorno(t)
+		// El cliente HTTP mapea la cancelacion a UnavailableError; no debe servirse stale.
+		e.academix.ErrTalleres = &domain.UnavailableError{Motivo: "peticion cancelada"}
+		guardarJSON(t, e.cache, cache.TalleresStaleKey("AED"), []domain.Taller{taller})
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		res, err := e.svc.ListarTalleresPorCurso(ctx, "AED")
+		if !errors.Is(err, context.Canceled) || res.Stale {
+			t.Fatalf("esperado context.Canceled sin stale, obtenido %+v err %v", res, err)
+		}
+	})
+	t.Run("deadline del llamante se propaga", func(t *testing.T) {
+		e := nuevoEntorno(t)
+		e.academix.ErrTalleres = &domain.UnavailableError{Motivo: "timeout"}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Nanosecond)
+		defer cancel()
+		<-ctx.Done()
+		_, err := e.svc.ListarTalleresPorCurso(ctx, "AED")
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("esperado DeadlineExceeded, obtenido %v", err)
+		}
+	})
+	t.Run("indisponibilidad si sirve stale", func(t *testing.T) {
+		e := nuevoEntorno(t)
+		e.academix.ErrTalleres = &domain.UnavailableError{Motivo: "Academix respondio 503"}
+		res, err := e.svc.ListarTalleresPorCurso(context.Background(), "AED")
+		if err != nil || !res.Stale {
+			t.Fatalf("esperado stale, obtenido %+v err %v", res, err)
+		}
+	})
 }
 
 func TestTalleres_AcademixCaido(t *testing.T) {

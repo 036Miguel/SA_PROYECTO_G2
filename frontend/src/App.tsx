@@ -20,6 +20,7 @@ import { PlaylistsPage } from './pages/PlaylistsPage';
 import { PlaylistDetailPage } from './pages/PlaylistDetailPage';
 import { PlaylistPublicaPage } from './pages/PlaylistPublicaPage';
 import { MisReservasAcademixPage } from './pages/MisReservasAcademixPage';
+import { MisCertificacionesAcademixPage } from './pages/MisCertificacionesAcademixPage';
 
 function ClaseDetailPorId() {
   const { claseId } = useParams<{ claseId: string }>();
@@ -43,6 +44,7 @@ export function App() {
           <Route path="/analitica" element={<ProtectedRoute><AnaliticaPage /></ProtectedRoute>} />
           <Route path="/cuenta" element={<ProtectedRoute><CuentaPage /></ProtectedRoute>} />
           <Route path="/academix/reservas" element={<ProtectedRoute><MisReservasAcademixPage /></ProtectedRoute>} />
+          <Route path="/academix/certificaciones" element={<ProtectedRoute><MisCertificacionesAcademixPage /></ProtectedRoute>} />
 
           <Route path="/playlists" element={<ProtectedRoute><PlaylistsPage /></ProtectedRoute>} />
           <Route path="/playlists/:playlistId" element={<ProtectedRoute><PlaylistDetailPage /></ProtectedRoute>} />

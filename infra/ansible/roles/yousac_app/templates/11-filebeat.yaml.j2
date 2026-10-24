@@ -1,0 +1,239 @@
+# Filebeat (DaemonSet) -> Logstash en obs-vm. Solo se renderiza cuando llegan
+# ELK_CA_CERT y ELK_LOGSTASH_HOST (ver tasks/main.yml). Mismo diseno que el
+# spike T00 (docs/t00-filebeat-spike): /var/log en solo lectura, registro en
+# emptyDir, sin privilegios ni capacidades. Se queda en el namespace de la app
+# (Autopilot ya lo admite) y solo recolecta los logs de ese namespace.
+{% set filebeat_conf %}
+path.data: /usr/share/filebeat/data
+path.logs: /tmp/filebeat
+filebeat.inputs:
+  - type: filestream
+    id: kubernetes-containers
+    paths:
+      - /var/log/containers/*_{{ namespace }}_*.log
+    prospector.scanner.symlinks: true
+    # Filebeat no debe leerse a si mismo.
+    prospector.scanner.exclude_files: ['/filebeat-[^/]*\.log$']
+    parsers:
+      - container:
+          format: auto
+          stream: all
+processors:
+  - add_kubernetes_metadata:
+      host: ${NODE_NAME}
+      default_indexers.enabled: false
+      default_matchers.enabled: false
+      indexers:
+        - container:
+      matchers:
+        - logs_path:
+            logs_path: /var/log/containers/
+      add_resource_metadata:
+        deployment: false
+        cronjob: false
+  - drop_event:
+      when:
+        equals:
+          kubernetes.container.name: filebeat
+  # Lineas JSON de los servicios: sus campos suben a la raiz (service.name,
+  # log.level, event.*...) y message pasa a ser el mensaje de la aplicacion.
+  # Las lineas que no son JSON se quedan como message crudo.
+  - decode_json_fields:
+      when:
+        regexp:
+          message: '^\s*\{'
+      fields: [message]
+      target: ""
+      overwrite_keys: true
+      expand_keys: true
+      add_error_key: true
+      max_depth: 3
+  # Sin service.name propio (Redis, etc.) se usa el nombre del contenedor.
+  - copy_fields:
+      when:
+        not:
+          has_fields: ['service.name']
+      fields:
+        - from: kubernetes.container.name
+          to: service.name
+      fail_on_error: false
+      ignore_missing: true
+  # Constantes del cluster: mandan sobre lo que traiga la linea.
+  - add_fields:
+      target: service
+      fields:
+        system: {{ filebeat_service_system }}
+        environment: {{ filebeat_service_environment }}
+  - drop_fields:
+      fields: [agent, ecs, input]
+      ignore_missing: true
+output.logstash:
+  hosts: ["${LOGSTASH_HOST}:5044"]
+  ssl:
+    enabled: true
+    certificate_authorities: ["/etc/filebeat-certs/ca.crt"]
+    verification_mode: full
+queue.mem:
+  events: 1024
+  flush.min_events: 128
+  flush.timeout: 1s
+logging.level: warning
+logging.to_stderr: true
+logging.to_files: false
+logging.metrics.enabled: false
+monitoring.enabled: false
+http.enabled: false
+{% endset %}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: filebeat
+  namespace: {{ namespace }}
+  labels:
+    app: filebeat
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: filebeat
+  labels:
+    app: filebeat
+rules:
+  - apiGroups: [""]
+    resources: [pods, namespaces, nodes]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: filebeat
+  labels:
+    app: filebeat
+subjects:
+  - kind: ServiceAccount
+    name: filebeat
+    namespace: {{ namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: filebeat
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: filebeat-config
+  namespace: {{ namespace }}
+  labels:
+    app: filebeat
+data:
+  filebeat.yml: |
+{{ filebeat_conf | indent(4, true) }}
+---
+# El CA es publico, pero se guarda como Secret para tratarlo igual que el resto.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: filebeat-ca
+  namespace: {{ namespace }}
+  labels:
+    app: filebeat
+type: Opaque
+stringData:
+  ca.crt: {{ elk_ca_cert | to_json }}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: filebeat
+  namespace: {{ namespace }}
+  labels:
+    app: filebeat
+spec:
+  selector:
+    matchLabels:
+      app: filebeat
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app: filebeat
+      annotations:
+        # Cambia con la config, el CA o el destino: fuerza el reinicio de los pods.
+        checksum/config: "{{ [filebeat_conf, elk_ca_cert, elk_logstash_host] | join('|') | hash('sha256') }}"
+    spec:
+      serviceAccountName: filebeat
+      enableServiceLinks: false
+      hostPID: false
+      hostIPC: false
+      hostNetwork: false
+      terminationGracePeriodSeconds: 20
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        runAsNonRoot: false
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: filebeat
+          image: docker.elastic.co/beats/filebeat:{{ filebeat_version }}
+          imagePullPolicy: IfNotPresent
+          command: [/usr/share/filebeat/filebeat]
+          args: [-e, -c, /etc/filebeat/filebeat.yml]
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: LOGSTASH_HOST
+              value: "{{ elk_logstash_host }}"
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+              ephemeral-storage: 128Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+              ephemeral-storage: 256Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/filebeat
+              readOnly: true
+            - name: ca
+              mountPath: /etc/filebeat-certs
+              readOnly: true
+            - name: host-logs
+              mountPath: /var/log
+              readOnly: true
+            - name: registry
+              mountPath: /usr/share/filebeat/data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: filebeat-config
+            defaultMode: 420
+        - name: ca
+          secret:
+            secretName: filebeat-ca
+            defaultMode: 420
+        - name: host-logs
+          hostPath:
+            path: /var/log
+            type: Directory
+        - name: registry
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi

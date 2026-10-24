@@ -115,6 +115,49 @@
   when: lookup('env', 'FEDERATION_PEER_KEY') | length > 0
   no_log: true
 
+# Credenciales de Academix: o ambas o ninguna. Una sola es una mala
+# configuracion; ninguna deja el servicio degradado (sin integracion).
+- name: Validar credenciales de Academix (ambas o ninguna)
+  ansible.builtin.fail:
+    msg: >-
+      Configuracion incompleta de Academix: defina ACADEMIX_BASE_URL y
+      ACADEMIX_JWT_SECRET juntas, o ninguna de las dos.
+  when: (lookup('env', 'ACADEMIX_BASE_URL') | length > 0) != (lookup('env', 'ACADEMIX_JWT_SECRET') | length > 0)
+
+- name: Secret academix-secrets (credenciales de Academix)
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata: { name: academix-secrets, namespace: "{{ namespace }}" }
+      type: Opaque
+      stringData:
+        ACADEMIX_BASE_URL: "{{ lookup('env', 'ACADEMIX_BASE_URL') }}"
+        ACADEMIX_JWT_SECRET: "{{ lookup('env', 'ACADEMIX_JWT_SECRET') }}"
+  when:
+    - lookup('env', 'ACADEMIX_BASE_URL') | length > 0
+    - lookup('env', 'ACADEMIX_JWT_SECRET') | length > 0
+  no_log: true
+
+- name: Retirar academix-secrets si no hay credenciales (evita un Secret viejo)
+  kubernetes.core.k8s:
+    state: absent
+    api_version: v1
+    kind: Secret
+    name: academix-secrets
+    namespace: "{{ namespace }}"
+  when:
+    - lookup('env', 'ACADEMIX_BASE_URL') | length == 0
+    - lookup('env', 'ACADEMIX_JWT_SECRET') | length == 0
+
+- name: Aviso de integracion con Academix degradada
+  ansible.builtin.debug:
+    msg: "ACADEMIX_BASE_URL y ACADEMIX_JWT_SECRET vacias: la integracion con Academix correra degradada (talleres vacios, reservas no disponibles)."
+  when:
+    - lookup('env', 'ACADEMIX_BASE_URL') | length == 0
+    - lookup('env', 'ACADEMIX_JWT_SECRET') | length == 0
+
 - name: Secret ghcr-pull-secret (descarga de imagenes privadas de GHCR)
   kubernetes.core.k8s:
     state: present
@@ -151,6 +194,7 @@
     - 06-playback-service.yaml.j2
     - 07-analytics-service.yaml.j2
     - 08-federation-service.yaml.j2
+    - 08-academix-service.yaml.j2
     - 08-api-gateway.yaml.j2
     - 09-frontend.yaml.j2
 
@@ -159,6 +203,29 @@
   kubernetes.core.k8s:
     state: present
     template: 11-cronjobs.yaml.j2
+
+# ---------- Logs hacia ELK (opcional) ----------
+# O ambas variables o ninguna; sin ellas el despliegue sigue como antes.
+- name: Validar configuracion de ELK (ambas o ninguna)
+  ansible.builtin.fail:
+    msg: >-
+      Configuracion incompleta de ELK: defina ELK_CA_CERT y ELK_LOGSTASH_HOST
+      juntas, o ninguna de las dos.
+  when: (elk_ca_cert | length > 0) != (elk_logstash_host | length > 0)
+
+- name: Desplegar Filebeat (logs hacia Logstash)
+  kubernetes.core.k8s:
+    state: present
+    template: 11-filebeat.yaml.j2
+    wait: true
+    wait_timeout: "{{ rollout_timeout }}"
+  when: filebeat_enabled | bool
+  no_log: true
+
+- name: Aviso de Filebeat omitido
+  ansible.builtin.debug:
+    msg: "ELK_CA_CERT y ELK_LOGSTASH_HOST vacias: no se despliega Filebeat (los logs no salen hacia ELK)."
+  when: not (filebeat_enabled | bool)
 
 # ---------- Ingress + HTTPS ----------
 - name: Ingress, ManagedCertificate y redireccion HTTP->HTTPS

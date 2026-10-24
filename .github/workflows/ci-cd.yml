@@ -2,8 +2,9 @@ name: CI/CD
 
 # CI (pruebas unitarias) corre en cada Pull Request hacia main/develop.
 # El build & push de imagenes a GHCR se dispara al pushear un tag de
-# release (v*.*.*) y SIEMPRE depende (needs:) de que las 4 suites de
-# pruebas pasen primero — asi nunca se publica una imagen sin validar,
+# release (v*.*.*) y SIEMPRE depende (needs:) de que las suites de
+# pruebas (catalog, identity, federation, playback, analytics, academix,
+# api-gateway y frontend) pasen primero — asi nunca se publica una imagen sin validar,
 # aunque el trigger no haya sido un PR.
 #
 # Tras publicar las imagenes (solo en tags v*.*.* que esten en main):
@@ -103,6 +104,52 @@ jobs:
           go-version: '1.24'
       - run: go test ./... -v
 
+  test-academix-service:
+    name: Test · academix-service (Go)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/services/academix-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - run: go vet ./...
+      - run: go test ./... -count=1
+
+  test-api-gateway:
+    name: Test · api-gateway (TypeScript)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/api-gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/api-gateway/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  test-frontend:
+    name: Test · frontend (React)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+
   test-analytics-service:
     name: Test · analytics-service (Python)
     runs-on: ubuntu-latest
@@ -142,6 +189,9 @@ jobs:
       - test-playback-service
       - test-analytics-service
       - test-federation-service
+      - test-academix-service
+      - test-api-gateway
+      - test-frontend
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -176,6 +226,9 @@ jobs:
             build-args: ""
           - image: federation-service
             dockerfile: backend/services/federation-service/Dockerfile
+            build-args: ""
+          - image: academix-service
+            dockerfile: backend/services/academix-service/Dockerfile
             build-args: ""
     steps:
       - uses: actions/checkout@v4
@@ -336,6 +389,8 @@ jobs:
           FEDERATION_API_KEY: ${{ secrets.FEDERATION_API_KEY }}
           FEDERATION_PEER_URL: ${{ secrets.FEDERATION_PEER_URL }}
           FEDERATION_PEER_KEY: ${{ secrets.FEDERATION_PEER_KEY }}
+          ACADEMIX_BASE_URL: ${{ secrets.ACADEMIX_BASE_URL }}
+          ACADEMIX_JWT_SECRET: ${{ secrets.ACADEMIX_JWT_SECRET }}
         run: |
           export REGISTRY="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
           ansible-playbook playbooks/site.yml
