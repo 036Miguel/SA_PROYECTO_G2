@@ -78,9 +78,43 @@ describe('academixApi', () => {
     expect(init.credentials).toBe('include');
   });
 
-  it('listarTalleres tolera un cuerpo sin items', async () => {
-    fetchMock.mockResolvedValue(respuesta(200, {}));
+  it('listarTalleres acepta items vacios', async () => {
+    fetchMock.mockResolvedValue(respuesta(200, { items: [] }));
     expect(await academixApi.listarTalleres('AED')).toEqual({ ok: true, data: { items: [], stale: false } });
+  });
+
+  it('un 2xx con cuerpo de forma invalida se normaliza como error, sin lanzar', async () => {
+    type R = { ok: boolean; error?: { kind: string } };
+    const reservar = () => academixApi.solicitarReserva('evt-1', 'llave-12345678');
+    const casos: Array<[string, unknown, () => Promise<R>]> = [
+      ['talleres sin items', {}, () => academixApi.listarTalleres('AED')],
+      ['talleres items no arreglo', { items: 'x' }, () => academixApi.listarTalleres('AED')],
+      ['talleres null', null, () => academixApi.listarTalleres('AED')],
+      ['mis reservas sin items', {}, () => academixApi.listarMisReservas()],
+      ['solicitar sin trackingId', {}, reservar],
+      ['solicitar trackingId vacio', { trackingId: '' }, reservar],
+      ['solicitar null', null, reservar],
+      ['obtener estado desconocido', { trackingId: 'trk_1', estado: 'volando' }, () => academixApi.obtenerReserva('trk_1')],
+      ['obtener null', null, () => academixApi.obtenerReserva('trk_1')],
+    ];
+    for (const [nombre, cuerpo, llamar] of casos) {
+      fetchMock.mockResolvedValueOnce(respuesta(200, cuerpo));
+      const r = await llamar();
+      expect(r.ok, nombre).toBe(false);
+      expect(r.error?.kind, nombre).toBe('error');
+    }
+  });
+
+  it('un 202 con cuerpo no JSON se normaliza como error', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 202,
+      headers: { get: () => null },
+      json: () => Promise.reject(new SyntaxError('Unexpected end of JSON input')),
+    });
+    const r = await academixApi.solicitarReserva('evt-1', 'llave-12345678');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.kind).toBe('error');
   });
 
   it('un fallo de red se normaliza como error, sin lanzar', async () => {
@@ -141,8 +175,8 @@ describe('academixApi', () => {
     expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/academix\/reservas\/trk_1$/);
   });
 
-  it('listarMisReservas devuelve items (vacio si falta)', async () => {
-    fetchMock.mockResolvedValue(respuesta(200, {}));
+  it('listarMisReservas devuelve items', async () => {
+    fetchMock.mockResolvedValue(respuesta(200, { items: [] }));
     expect(await academixApi.listarMisReservas()).toEqual({ ok: true, data: { items: [] } });
     expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/academix\/reservas$/);
   });

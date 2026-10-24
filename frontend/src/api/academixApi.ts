@@ -102,7 +102,23 @@ export function normalizarErrorAcademix(
   return error;
 }
 
-async function pedir<T>(path: string, init: RequestInit = {}): Promise<AcademixResult<T>> {
+// Valida la forma de un 2xx: un cuerpo vacio o ajeno (proxy, HTML) no debe
+// llegar a la UI como si fuera un dato valido.
+type Validador<T> = (cuerpo: unknown) => cuerpo is T;
+
+const esObjeto = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+
+const ESTADOS_RESERVA: readonly string[] = ['pendiente', 'confirmada', 'rechazada', 'asistida'];
+
+const esReservaAceptada: Validador<ReservaAceptada> = (v): v is ReservaAceptada =>
+  esObjeto(v) && typeof v.trackingId === 'string' && v.trackingId.trim() !== '';
+
+const esReservaAcademix: Validador<ReservaAcademix> = (v): v is ReservaAcademix =>
+  esObjeto(v) && typeof v.estado === 'string' && ESTADOS_RESERVA.includes(v.estado);
+
+const tieneItems = <T extends { items: unknown[] }>(v: unknown): v is T => esObjeto(v) && Array.isArray(v.items);
+
+async function pedir<T>(path: string, init: RequestInit = {}, validar?: Validador<T>): Promise<AcademixResult<T>> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
@@ -118,6 +134,9 @@ async function pedir<T>(path: string, init: RequestInit = {}): Promise<AcademixR
   if (!response.ok) {
     return { ok: false, error: normalizarErrorAcademix(response.status, body, response.headers.get('Retry-After')) };
   }
+  if (validar && !validar(body)) {
+    return { ok: false, error: normalizarErrorAcademix(response.status, null) };
+  }
   return { ok: true, data: body as T };
 }
 
@@ -129,11 +148,12 @@ async function mapear<T, U>(r: Promise<AcademixResult<T>>, f: (data: T) => U): P
 export const academixApi = {
   listarTalleres: (cursoCodigo: string) =>
     mapear(
-      pedir<{ items?: TallerAcademix[]; stale?: boolean } | null>(
+      pedir<{ items: TallerAcademix[]; stale?: boolean }>(
         `/api/academix/talleres?cursoCodigo=${encodeURIComponent(cursoCodigo)}`,
-        { method: 'GET' }
+        { method: 'GET' },
+        tieneItems
       ),
-      (d) => ({ items: d?.items ?? [], stale: Boolean(d?.stale) })
+      (d) => ({ items: d.items, stale: Boolean(d.stale) })
     ),
 
   // La llave se genera una vez por intencion de clic y se reutiliza en su
@@ -143,13 +163,18 @@ export const academixApi = {
       method: 'POST',
       headers: { 'Idempotency-Key': idempotencyKey },
       body: JSON.stringify({ eventoId }),
-    }),
+    }, esReservaAceptada),
 
   obtenerReserva: (trackingId: string) =>
-    pedir<ReservaAcademix>(`/api/academix/reservas/${encodeURIComponent(trackingId)}`, { method: 'GET' }),
+    pedir<ReservaAcademix>(
+      `/api/academix/reservas/${encodeURIComponent(trackingId)}`,
+      { method: 'GET' },
+      esReservaAcademix
+    ),
 
   listarMisReservas: () =>
-    mapear(pedir<{ items?: ReservaAcademix[] } | null>('/api/academix/reservas', { method: 'GET' }), (d) => ({
-      items: d?.items ?? [],
-    })),
+    mapear(
+      pedir<{ items: ReservaAcademix[] }>('/api/academix/reservas', { method: 'GET' }, tieneItems),
+      (d) => ({ items: d.items })
+    ),
 };

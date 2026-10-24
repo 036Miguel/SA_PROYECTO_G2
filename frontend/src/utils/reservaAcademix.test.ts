@@ -3,6 +3,7 @@ import type { AcademixResult, ReservaAcademix } from '../api/academixApi';
 import {
   crearControladorReserva,
   EstadoReservaUI,
+  generarLlaveIdempotencia,
   INTERVALO_POLLING_MS,
   reducirReserva,
   TIMEOUT_POLLING_MS,
@@ -217,5 +218,144 @@ describe('reducirReserva', () => {
   it('tiempo_agotado solo aplica mientras esta pendiente', () => {
     const final: EstadoReservaUI = { fase: 'rechazada', trackingId: 'trk_1', motivo: 'x' };
     expect(reducirReserva(final, { tipo: 'tiempo_agotado' })).toBe(final);
+  });
+});
+
+const PATRON_LLAVE_GATEWAY = /^[A-Za-z0-9_-]{8,128}$/;
+const PATRON_UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+describe('generarLlaveIdempotencia (camino por defecto)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('usa crypto.randomUUID cuando existe', () => {
+    vi.stubGlobal('crypto', { randomUUID: () => '11111111-2222-4333-8444-555555555555' });
+    expect(generarLlaveIdempotencia()).toBe('11111111-2222-4333-8444-555555555555');
+  });
+
+  it('sin randomUUID (contexto inseguro) arma un UUID v4 con getRandomValues', () => {
+    vi.stubGlobal('crypto', {
+      getRandomValues: (b: Uint8Array) => {
+        b.fill(0xff);
+        return b;
+      },
+    });
+    const llave = generarLlaveIdempotencia();
+    expect(llave).toMatch(PATRON_UUID_V4);
+    expect(llave).toMatch(PATRON_LLAVE_GATEWAY);
+  });
+
+  it('sin crypto usa un token no criptografico que cumple el patron del gateway', () => {
+    vi.stubGlobal('crypto', undefined);
+    const a = generarLlaveIdempotencia();
+    const b = generarLlaveIdempotencia();
+    expect(a).toMatch(PATRON_LLAVE_GATEWAY);
+    expect(a).not.toBe(b);
+  });
+
+  it('reservar sin generarLlave inyectada envia una llave valida aunque falte randomUUID', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('crypto', { getRandomValues: (b: Uint8Array) => b.fill(7) });
+    const solicitar = vi.fn().mockResolvedValue(ok({ trackingId: 'trk_1', estado: 'pendiente' }));
+    const controlador = crearControladorReserva({
+      solicitar,
+      obtener: vi.fn().mockResolvedValue(ok(reserva({}))),
+      onCambio: () => {},
+    });
+    controlador.reservar('evt-1');
+    await vi.advanceTimersByTimeAsync(0);
+    controlador.cancelar();
+    vi.useRealTimers();
+    expect(solicitar).toHaveBeenCalledTimes(1);
+    expect(solicitar.mock.calls[0][1]).toMatch(PATRON_LLAVE_GATEWAY);
+  });
+});
+
+// Sin @types/node: solo se necesita el emisor de eventos del proceso de vitest.
+interface ProcesoNode {
+  on(evento: 'unhandledRejection', f: (e: unknown) => void): void;
+  off(evento: 'unhandledRejection', f: (e: unknown) => void): void;
+}
+const process = (globalThis as unknown as { process: ProcesoNode }).process;
+
+describe('crearControladorReserva: respuestas inesperadas', () => {
+  const rechazos: unknown[] = [];
+  const alRechazar = (e: unknown) => rechazos.push(e);
+
+  beforeEach(() => {
+    rechazos.length = 0;
+    process.on('unhandledRejection', alRechazar);
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    process.off('unhandledRejection', alRechazar);
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('un 202 sin trackingId (cuerpo vacio) termina en fallida y permite reintentar', async () => {
+    const solicitar = vi
+      .fn()
+      .mockResolvedValueOnce(ok(null))
+      .mockResolvedValueOnce(ok({ trackingId: 'trk_1', estado: 'pendiente' }));
+    const { controlador, ultimo } = montar({ solicitar });
+
+    controlador.reservar('evt-1');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ultimo().fase).toBe('fallida');
+
+    expect(controlador.reintentar()).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ultimo()).toEqual({ fase: 'pendiente', trackingId: 'trk_1' });
+    controlador.cancelar();
+    expect(rechazos).toEqual([]);
+  });
+
+  it('solicitar que lanza no deja la UI en enviando', async () => {
+    const solicitar = vi.fn().mockRejectedValue(new TypeError('boom'));
+    const { controlador, ultimo } = montar({ solicitar });
+    controlador.reservar('evt-1');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ultimo().fase).toBe('fallida');
+    expect(controlador.reintentar()).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
+    controlador.cancelar();
+    expect(rechazos).toEqual([]);
+  });
+
+  it('obtener que devuelve null durante el polling termina en fallida, sin rechazo no manejado', async () => {
+    const obtener = vi.fn().mockResolvedValue(null);
+    const { controlador, ultimo } = montar({ obtener });
+    controlador.reservar('evt-1');
+    await vi.advanceTimersByTimeAsync(INTERVALO_POLLING_MS + 10);
+    expect(ultimo().fase).toBe('fallida');
+    // El polling se detuvo: no hay mas consultas.
+    const llamadas = obtener.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(INTERVALO_POLLING_MS * 3);
+    expect(obtener.mock.calls.length).toBe(llamadas);
+    expect(controlador.reintentar()).toBe(true);
+    controlador.cancelar();
+    expect(rechazos).toEqual([]);
+  });
+
+  it('obtener que lanza durante el polling termina en fallida', async () => {
+    const obtener = vi.fn().mockRejectedValue(new Error('red'));
+    const { controlador, ultimo } = montar({ obtener });
+    controlador.reservar('evt-1');
+    await vi.advanceTimersByTimeAsync(INTERVALO_POLLING_MS + 10);
+    expect(ultimo().fase).toBe('fallida');
+    controlador.cancelar();
+    expect(rechazos).toEqual([]);
+  });
+
+  it('un error transitorio normalizado (cuerpo invalido) sigue consultando hasta el tope', async () => {
+    const obtener = vi.fn().mockResolvedValue({ ok: false, error: { kind: 'error', status: 200, message: 'x' } });
+    const { controlador, ultimo } = montar({ obtener });
+    controlador.reservar('evt-1');
+    await vi.advanceTimersByTimeAsync(TIMEOUT_POLLING_MS + 10);
+    expect(ultimo()).toEqual({ fase: 'tiempo_agotado', trackingId: 'trk_1' });
+    controlador.cancelar();
   });
 });
