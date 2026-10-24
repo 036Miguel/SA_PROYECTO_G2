@@ -1,5 +1,6 @@
 import nodemailer, { Transporter } from 'nodemailer';
 import { env } from '../config/env';
+import { logger } from '../logging/logger';
 
 export interface ResultadoEnvio {
 enviado: boolean;
@@ -19,9 +20,7 @@ private transporter: Transporter | null = null;
 
 constructor() {
     if (!env.smtp.habilitado) {
-    console.warn(
-        '[identity-service] SMTP_HOST no configurado — los correos se registran pero NO se envian de verdad (modo simulado).'
-    );
+    logger.warn('SMTP_HOST no configurado: los correos se registran pero NO se envian de verdad (modo simulado)');
     return;
     }
 
@@ -35,9 +34,7 @@ constructor() {
 
 async enviar(destinatario: string, asunto: string, cuerpoHtml: string): Promise<ResultadoEnvio> {
     if (!this.transporter) {
-    console.log(
-        `[identity-service] (modo simulado) Correo NO enviado a ${destinatario}\n  Asunto: ${asunto}\n  Cuerpo: ${cuerpoHtml.slice(0, 200)}${cuerpoHtml.length > 200 ? '…' : ''}`
-    );
+    logger.info({ 'email.subject': asunto }, 'Correo NO enviado (modo simulado)');
     return { enviado: false, simulado: true };
     }
 
@@ -50,7 +47,7 @@ async enviar(destinatario: string, asunto: string, cuerpoHtml: string): Promise<
     });
     return { enviado: true, simulado: false };
     } catch (err: any) {
-    console.error(`[identity-service] Error enviando correo a ${destinatario}:`, err.message);
+    logger.error({ 'error.message': err.message }, 'Error enviando correo');
     return { enviado: false, simulado: false, error: err.message };
     }
 }

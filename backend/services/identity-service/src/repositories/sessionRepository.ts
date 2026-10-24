@@ -18,6 +18,7 @@ create(data: {
 }): Promise<void>;
 findActiveByHash(refreshTokenHash: string): Promise<SesionRow | null>;
 revokeByHash(refreshTokenHash: string): Promise<void>;
+purgarVencidas(): Promise<number>;
 }
 
 export class MysqlSessionRepository implements ISessionRepository {
@@ -61,5 +62,13 @@ async revokeByHash(refreshTokenHash: string): Promise<void> {
     `UPDATE sesion SET revocada = 1 WHERE refresh_token_hash = ?`,
     [refreshTokenHash]
     );
+}
+
+async purgarVencidas(): Promise<number> {
+    const pool = getPool();
+    const [result] = await pool.query<import('mysql2').ResultSetHeader>(
+    `DELETE FROM sesion WHERE revocada = 1 OR fecha_expiracion < NOW()`
+    );
+    return result.affectedRows;
 }
 }

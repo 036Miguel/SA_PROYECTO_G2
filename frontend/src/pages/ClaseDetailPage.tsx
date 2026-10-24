@@ -17,6 +17,8 @@ import { ForoTimeline } from '../components/ForoTimeline';
 import { useForoDudas } from '../hooks/useForoDudas';
 import { OrigenBadge } from '../components/OrigenBadge';
 import { PlaylistClaseCard } from '../components/playlists/PlaylistClaseCard';
+import { TalleresAcademix } from '../components/academix/TalleresAcademix';
+import { mostrarTalleresAcademix } from '../utils/academixVisibilidad';
 
 const AUTOSAVE_INTERVAL_MS = 15_000;
 
@@ -306,6 +308,8 @@ export function ClaseDetailPage() {
                     </div>
                 </div>
             </div>
+
+            {mostrarTalleresAcademix(detalle.origen) && <TalleresAcademix cursoCodigo={detalle.resumen.codigoCurso} />}
 
             <NotesEditor
                 claseId={claseId}

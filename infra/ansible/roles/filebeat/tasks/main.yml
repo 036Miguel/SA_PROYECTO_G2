@@ -1,0 +1,83 @@
+---
+- name: Verificar valores requeridos
+  ansible.builtin.assert:
+    that:
+      - obs_logstash_host | length > 0
+      - filebeat_service_system | length > 0
+    fail_msg: "Falta obs_logstash_host (IP de obs-vm) o filebeat_service_system en el inventario."
+    quiet: true
+
+- name: Verificar que el CA de ELK fue descargado
+  ansible.builtin.stat:
+    path: "{{ filebeat_ca_src }}"
+  delegate_to: localhost
+  become: false
+  register: filebeat_ca_stat
+
+- name: Fallar si falta el CA
+  ansible.builtin.assert:
+    that: filebeat_ca_stat.stat.exists
+    fail_msg: "No existe {{ filebeat_ca_src }}. Ejecutar antes el play del rol elk (descarga el CA)."
+    quiet: true
+
+- name: Instalar dependencias de apt
+  ansible.builtin.apt:
+    name: [apt-transport-https, ca-certificates, gnupg, curl]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Crear directorio de llaves de apt
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Descargar la llave GPG de Elastic
+  ansible.builtin.get_url:
+    url: https://artifacts.elastic.co/GPG-KEY-elasticsearch
+    dest: /etc/apt/keyrings/elastic.asc
+    mode: "0644"
+
+- name: Agregar el repositorio apt de Elastic 8.x
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/elastic.asc] https://artifacts.elastic.co/packages/8.x/apt stable main"
+    filename: elastic-8.x
+    state: present
+
+- name: Instalar Filebeat
+  ansible.builtin.apt:
+    name: "filebeat={{ elk_version }}"
+    state: present
+    update_cache: true
+    allow_downgrade: true
+  notify: Reiniciar filebeat
+
+- name: Directorio de certificados de Filebeat
+  ansible.builtin.file:
+    path: "{{ filebeat_ca_dest | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Distribuir el CA de ELK
+  ansible.builtin.copy:
+    src: "{{ filebeat_ca_src }}"
+    dest: "{{ filebeat_ca_dest }}"
+    mode: "0644"
+  notify: Reiniciar filebeat
+
+- name: Configuracion de Filebeat
+  ansible.builtin.template:
+    src: filebeat.yml.j2
+    dest: /etc/filebeat/filebeat.yml
+    owner: root
+    group: root
+    mode: "0600"
+    validate: filebeat test config -c %s
+  notify: Reiniciar filebeat
+
+- name: Habilitar e iniciar Filebeat
+  ansible.builtin.service:
+    name: filebeat
+    state: started
+    enabled: true

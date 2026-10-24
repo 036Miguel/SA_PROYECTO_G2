@@ -1,0 +1,128 @@
+---
+- name: Crear directorios de ELK
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ elk_dir }}"
+    - "{{ elk_dir }}/pipeline"
+    - "{{ elk_dir }}/nginx"
+    - "{{ elk_certs_dir }}"
+
+# ---------- CA propio ----------
+- name: Llave privada del CA
+  community.crypto.openssl_privatekey:
+    path: "{{ elk_certs_dir }}/ca.key"
+    type: RSA
+    size: 4096
+    mode: "0600"
+
+- name: CSR del CA
+  community.crypto.openssl_csr_pipe:
+    privatekey_path: "{{ elk_certs_dir }}/ca.key"
+    common_name: YoUSAC ELK CA
+    basic_constraints: ["CA:TRUE"]
+    basic_constraints_critical: true
+    key_usage: [keyCertSign, cRLSign]
+    key_usage_critical: true
+  register: elk_ca_csr
+
+- name: Certificado del CA (autofirmado)
+  community.crypto.x509_certificate:
+    path: "{{ elk_certs_dir }}/ca.crt"
+    csr_content: "{{ elk_ca_csr.csr }}"
+    privatekey_path: "{{ elk_certs_dir }}/ca.key"
+    provider: selfsigned
+    selfsigned_not_after: "{{ elk_cert_validity }}"
+    mode: "0644"
+
+# ---------- Certificado de servidor (Logstash Beats + Elasticsearch HTTP) ----------
+# La llave va en PKCS#8: es el formato que exige Logstash para ssl_key.
+- name: Llave privada del servidor
+  community.crypto.openssl_privatekey:
+    path: "{{ elk_certs_dir }}/server.key"
+    type: RSA
+    size: 2048
+    format: pkcs8
+    owner: "{{ elk_certs_uid }}"
+    group: "{{ elk_certs_uid }}"
+    mode: "0600"
+
+- name: CSR del servidor
+  community.crypto.openssl_csr_pipe:
+    privatekey_path: "{{ elk_certs_dir }}/server.key"
+    common_name: obs-vm
+    subject_alt_name:
+      - DNS:elasticsearch
+      - DNS:logstash
+      - DNS:localhost
+      - IP:127.0.0.1
+      - "IP:{{ obs_vm_internal_ip }}"
+      - "IP:{{ obs_vm_external_ip }}"
+  register: elk_server_csr
+
+- name: Certificado del servidor firmado por el CA
+  community.crypto.x509_certificate:
+    path: "{{ elk_certs_dir }}/server.crt"
+    csr_content: "{{ elk_server_csr.csr }}"
+    provider: ownca
+    ownca_path: "{{ elk_certs_dir }}/ca.crt"
+    ownca_privatekey_path: "{{ elk_certs_dir }}/ca.key"
+    ownca_not_after: "{{ elk_cert_validity }}"
+    owner: "{{ elk_certs_uid }}"
+    group: "{{ elk_certs_uid }}"
+    mode: "0644"
+  notify: Reiniciar stack ELK
+
+- name: Descargar el CA al controlador (para el rol filebeat)
+  ansible.builtin.fetch:
+    src: "{{ elk_certs_dir }}/ca.crt"
+    dest: "{{ elk_ca_local_path }}"
+    flat: true
+
+# ---------- Nginx (Kibana en 443) ----------
+- name: Certificado propio de Nginx (autofirmado)
+  when: elk_nginx_cert_src | length == 0
+  block:
+    - name: Llave privada de Nginx
+      community.crypto.openssl_privatekey:
+        path: "{{ elk_dir }}/nginx/tls.key"
+        type: RSA
+        size: 2048
+        mode: "0600"
+
+    - name: CSR de Nginx
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ elk_dir }}/nginx/tls.key"
+        common_name: "{{ obs_vm_external_ip }}"
+        subject_alt_name: ["IP:{{ obs_vm_external_ip }}"]
+      register: elk_nginx_csr
+
+    - name: Certificado autofirmado de Nginx
+      community.crypto.x509_certificate:
+        path: "{{ elk_dir }}/nginx/tls.crt"
+        csr_content: "{{ elk_nginx_csr.csr }}"
+        privatekey_path: "{{ elk_dir }}/nginx/tls.key"
+        provider: selfsigned
+        selfsigned_not_after: "{{ elk_cert_validity }}"
+        mode: "0644"
+      notify: Reiniciar stack ELK
+
+- name: Certificado real de Nginx (provisto por el operador)
+  when: elk_nginx_cert_src | length > 0
+  block:
+    - name: Copiar certificado de Nginx
+      ansible.builtin.copy:
+        src: "{{ elk_nginx_cert_src }}"
+        dest: "{{ elk_dir }}/nginx/tls.crt"
+        mode: "0644"
+      notify: Reiniciar stack ELK
+
+    - name: Copiar llave de Nginx
+      ansible.builtin.copy:
+        src: "{{ elk_nginx_key_src }}"
+        dest: "{{ elk_dir }}/nginx/tls.key"
+        mode: "0600"
+      no_log: true
+      notify: Reiniciar stack ELK

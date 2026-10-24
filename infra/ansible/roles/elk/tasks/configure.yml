@@ -1,0 +1,132 @@
+---
+# Todo contra Elasticsearch local (127.0.0.1:9200) validando con el CA propio.
+- name: Esperar a que Elasticsearch este saludable
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=10s"
+    method: GET
+    url_username: elastic
+    url_password: "{{ elastic_password }}"
+    force_basic_auth: true
+    ca_path: "{{ elk_certs_dir }}/ca.crt"
+    status_code: 200
+  register: elk_health
+  until: elk_health.status == 200
+  retries: 40
+  delay: 10
+  changed_when: false
+  no_log: true
+
+- name: Fijar la contrasena de kibana_system
+  ansible.builtin.uri:
+    url: https://127.0.0.1:9200/_security/user/kibana_system/_password
+    method: POST
+    url_username: elastic
+    url_password: "{{ elastic_password }}"
+    force_basic_auth: true
+    ca_path: "{{ elk_certs_dir }}/ca.crt"
+    body_format: json
+    body:
+      password: "{{ kibana_system_password }}"
+    status_code: 200
+  changed_when: false
+  no_log: true
+
+- name: Rol logstash_writer
+  ansible.builtin.uri:
+    url: https://127.0.0.1:9200/_security/role/logstash_writer
+    method: PUT
+    url_username: elastic
+    url_password: "{{ elastic_password }}"
+    force_basic_auth: true
+    ca_path: "{{ elk_certs_dir }}/ca.crt"
+    body_format: json
+    body:
+      cluster: [monitor]
+      indices:
+        - names: ["yousac-logs-*", "academix-logs-*", "unknown-logs-*", "audit-*"]
+          privileges: [create_index, create, index, write, view_index_metadata]
+    status_code: 200
+  changed_when: false
+  no_log: true
+
+- name: Usuario logstash_writer
+  ansible.builtin.uri:
+    url: https://127.0.0.1:9200/_security/user/logstash_writer
+    method: PUT
+    url_username: elastic
+    url_password: "{{ elastic_password }}"
+    force_basic_auth: true
+    ca_path: "{{ elk_certs_dir }}/ca.crt"
+    body_format: json
+    body:
+      password: "{{ logstash_writer_password }}"
+      roles: [logstash_writer]
+    status_code: 200
+  changed_when: false
+  no_log: true
+
+- name: Politicas ILM
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:9200/_ilm/policy/{{ item.name }}"
+    method: PUT
+    url_username: elastic
+    url_password: "{{ elastic_password }}"
+    force_basic_auth: true
+    ca_path: "{{ elk_certs_dir }}/ca.crt"
+    body_format: json
+    body:
+      policy:
+        phases:
+          delete:
+            min_age: "{{ item.days }}d"
+            actions:
+              delete: {}
+    status_code: 200
+  loop:
+    - { name: logs-7d, days: "{{ elk_logs_retention_days }}" }
+    - { name: audit-30d, days: "{{ elk_audit_retention_days }}" }
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+  no_log: true
+
+- name: Plantillas de indice (0 replicas, ILM)
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:9200/_index_template/{{ item.name }}"
+    method: PUT
+    url_username: elastic
+    url_password: "{{ elastic_password }}"
+    force_basic_auth: true
+    ca_path: "{{ elk_certs_dir }}/ca.crt"
+    body_format: json
+    body:
+      index_patterns: ["{{ item.pattern }}"]
+      priority: 200
+      template:
+        settings:
+          index.number_of_replicas: 0
+          index.lifecycle.name: "{{ item.policy }}"
+        # Mapeo minimo para el dashboard: strings como keyword (terms/filtros),
+        # IP y duracion con tipo propio, message como texto.
+        mappings:
+          dynamic_templates:
+            - strings_como_keyword:
+                match_mapping_type: string
+                mapping:
+                  type: keyword
+                  ignore_above: 1024
+          properties:
+            "@timestamp": { type: date }
+            message: { type: text }
+            duration_ms: { type: double, ignore_malformed: true }
+            source:
+              properties:
+                ip: { type: ip, ignore_malformed: true }
+    status_code: 200
+  loop:
+    - { name: logs-7d, pattern: "*-logs-*", policy: logs-7d }
+    - { name: audit-30d, pattern: "audit-*", policy: audit-30d }
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+  no_log: true

@@ -21,6 +21,7 @@ import { AdminUsuarioService } from './services/adminUsuarioService';
 import { PerfilService } from './services/perfilService';
 import { NotificacionService } from './services/notificacionService';
 import { buildIdentityServer } from './grpc/identityServer';
+import { logger } from './logging/logger';
 
 async function bootstrap() {
   initMysqlPool();
@@ -57,7 +58,8 @@ async function bootstrap() {
     usuarioRepository,
     sessionService,
     googleTokenVerifier,
-    notificacionService
+    notificacionService,
+    logger
   );
 
   const server = buildIdentityServer(
@@ -75,14 +77,14 @@ async function bootstrap() {
 
   server.bindAsync(address, grpc.ServerCredentials.createInsecure(), (err, port) => {
     if (err) {
-      console.error('[identity-service] Error al iniciar el servidor gRPC:', err);
+      logger.fatal({ 'error.message': err.message }, 'Error al iniciar el servidor gRPC');
       process.exit(1);
     }
-    console.log(`[identity-service] Servidor gRPC escuchando en ${address} (puerto ${port})`);
+    logger.info({ 'server.address': address, 'server.port': port }, 'Servidor gRPC escuchando');
   });
 }
 
 bootstrap().catch((err) => {
-  console.error('[identity-service] Error fatal en el arranque:', err);
+  logger.fatal({ 'error.message': err?.message }, 'Error fatal en el arranque');
   process.exit(1);
 });
