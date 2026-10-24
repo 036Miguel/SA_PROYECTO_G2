@@ -10,9 +10,22 @@ import { catalogStaffRouter } from './routes/catalogStaffRoutes';
 import { catalogAdminRouter } from './routes/catalogAdminRoutes';
 import { adminRouter } from './routes/adminRoutes';
 import { federationRouter } from './routes/federationRoutes';
+import { buildAcademixRouter } from './routes/academixRoutes';
+import { academixClient } from './grpc/academixClient';
 import { errorHandler } from './middleware/errorHandler';
+import { correlationId } from './middleware/correlationId';
+import { createHttpLogger } from './logging/logger';
 
 const app = express();
+
+// D13: detras del Ingress de GKE (1 salto) req.ip debe ser la IP del
+// cliente y no la del balanceador; configurable con TRUST_PROXY_HOPS.
+app.set('trust proxy', env.trustProxyHops);
+
+// correlation_id (D12) antes de todo para que los logs y las llamadas
+// gRPC salientes lo lleven; luego el log de acceso JSON (pino-http).
+app.use(correlationId);
+app.use(createHttpLogger());
 
 app.use(
   cors({
@@ -51,6 +64,9 @@ app.use('/api/admin', adminRouter);
 
 // Federacion (solo lectura, llave compartida): catalogo expuesto al grupo aliado
 app.use('/api/federation/v1', federationRouter);
+
+// Integracion con Academix (Fase 3): talleres, reservas y certificados
+app.use('/api/academix', buildAcademixRouter({ client: academixClient }));
 
 app.use(errorHandler);
 
