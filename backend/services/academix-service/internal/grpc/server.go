@@ -79,6 +79,10 @@ func (s *Server) aStatus(ctx context.Context, rpc string, err error) error {
 	var code codes.Code
 	msg := err.Error()
 	switch {
+	case errors.Is(err, context.Canceled):
+		code, msg = codes.Canceled, "solicitud cancelada"
+	case errors.Is(err, context.DeadlineExceeded):
+		code, msg = codes.DeadlineExceeded, "plazo vencido"
 	case errors.Is(err, domain.ErrInvalidInput):
 		code = codes.InvalidArgument
 	case errors.Is(err, domain.ErrCarnetRequerido):

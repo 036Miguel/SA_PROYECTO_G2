@@ -26,6 +26,7 @@ type Academix struct {
 	Reservas    []domain.Reserva
 	Certs       []domain.Certificado
 	PDF         []byte
+	PDFErr      error // si no es nil, el lector entrega PDF y luego falla con este error
 	ContentType string
 	Err         error // para todo lo que no es talleres
 
@@ -85,8 +86,17 @@ func (a *Academix) DescargarCertificado(ctx context.Context, id domain.Identidad
 	if a.Err != nil {
 		return nil, a.Err
 	}
-	return &domain.Archivo{ContentType: a.ContentType, Contenido: io.NopCloser(bytes.NewReader(a.PDF))}, nil
+	var r io.Reader = bytes.NewReader(a.PDF)
+	if a.PDFErr != nil {
+		r = io.MultiReader(r, errReader{a.PDFErr})
+	}
+	return &domain.Archivo{ContentType: a.ContentType, Contenido: io.NopCloser(r)}, nil
 }
+
+// errReader falla siempre; simula un corte de red a mitad del PDF.
+type errReader struct{ err error }
+
+func (r errReader) Read([]byte) (int, error) { return 0, r.err }
 
 // Perfiles implementa ProfileProvider.
 type Perfiles struct {
