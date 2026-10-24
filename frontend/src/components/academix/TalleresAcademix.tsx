@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CalendarDays, Clock, GraduationCap, MapPin, Ticket, Users } from 'lucide-react';
+import { AlertTriangle, CalendarDays, MapPin, Users } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { academixApi, TallerAcademix } from '../../api/academixApi';
 import { useReservaAcademix } from '../../hooks/useReservaAcademix';
 import { puedeReservarAcademix } from '../../utils/academixVisibilidad';
+import { mensajeAcademix, motivoRechazoHumano, textoCupos } from '../../utils/academixUi';
 
 interface TalleresAcademixProps {
     cursoCodigo: string;
@@ -43,7 +44,7 @@ export function TalleresAcademix({ cursoCodigo }: TalleresAcademixProps) {
     return (
         <section className="mt-6 rounded-xl2 bg-white p-5 shadow-sm ring-1 ring-slate-100">
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-brand-950">Talleres y eventos de Academix</h3>
+                <h3 className="text-sm font-bold text-brand-950">Talleres de Academix</h3>
                 {puedeReservar && (
                     <Link to="/academix/reservas" className="text-xs font-semibold text-brand-700 hover:underline">
                         Mis reservas
@@ -56,8 +57,8 @@ export function TalleresAcademix({ cursoCodigo }: TalleresAcademixProps) {
             {noDisponibles && (
                 <p className="mt-3 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">
                     <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0" />
-                    Talleres no disponibles por el momento.
-                    {items.length > 0 && ' Se muestra la última información conocida.'}
+                    Academix no está disponible en este momento. Intenta más tarde.
+                    {items.length > 0 && ' Mostramos la última información que tenemos.'}
                 </p>
             )}
 
@@ -81,36 +82,16 @@ function TallerItem({ taller, puedeReservar }: { taller: TallerAcademix; puedeRe
     const sinCupos = taller.cuposDisponibles <= 0;
     const ocupado = estado.fase === 'enviando' || estado.fase === 'pendiente';
     const reservado = estado.fase === 'confirmada';
+    const cuando = [taller.fecha, taller.hora].filter(Boolean).join(' · ');
 
     return (
         <li className="rounded-xl2 border border-slate-100 p-4">
-            <div className="flex flex-wrap gap-1.5">
-                {taller.categoria && (
-                    <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-[11px] font-bold text-brand-700">
-                        {taller.categoria}
-                    </span>
-                )}
-                {taller.etiquetas?.map((e) => (
-                    <span key={e} className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-500">
-                        {e}
-                    </span>
-                ))}
-            </div>
-            <h4 className="mt-2 text-sm font-bold text-brand-950">{taller.titulo}</h4>
-            <p className="mt-0.5 text-xs text-slate-500">
-                {[taller.ponenteTitulo, taller.ponenteNombre].filter(Boolean).join(' ')}
-            </p>
+            <h4 className="text-sm font-bold text-brand-950">{taller.titulo}</h4>
 
-            <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-slate-500">
-                <Dato icon={CalendarDays} texto={taller.fecha} />
-                <Dato icon={Clock} texto={[taller.hora, taller.duracion].filter(Boolean).join(' · ')} />
+            <dl className="mt-3 space-y-1.5 text-xs text-slate-500">
+                <Dato icon={CalendarDays} texto={cuando} />
                 <Dato icon={MapPin} texto={taller.ubicacion} />
-                <Dato icon={GraduationCap} texto={`${taller.creditos} crédito${taller.creditos !== 1 ? 's' : ''}`} />
-                <Dato
-                    icon={Users}
-                    texto={`${taller.cuposDisponibles} de ${taller.cuposTotales} cupos disponibles`}
-                    destacado={sinCupos}
-                />
+                <Dato icon={Users} texto={textoCupos(taller.cuposDisponibles)} destacado={sinCupos} />
             </dl>
 
             {puedeReservar && (
@@ -122,7 +103,7 @@ function TallerItem({ taller, puedeReservar }: { taller: TallerAcademix; puedeRe
                             disabled={sinCupos || ocupado}
                             className="rounded-lg bg-brand-900 px-4 py-2 text-xs font-bold text-white hover:bg-brand-800 disabled:opacity-60"
                         >
-                            {sinCupos ? 'Sin cupos' : estado.fase === 'enviando' ? 'Reservando…' : 'Reservar'}
+                            {sinCupos ? 'Sin cupos' : ocupado ? 'Reservando…' : 'Reservar'}
                         </button>
                     )}
                     <EstadoReserva estado={estado} onReintentar={reintentar} />
@@ -137,18 +118,20 @@ function Dato({
     texto,
     destacado = false,
 }: {
-    icon: typeof Clock;
+    icon: typeof MapPin;
     texto: string;
     destacado?: boolean;
 }) {
     if (!texto) return null;
     return (
-        <div className={`flex items-center gap-1.5 ${destacado ? 'font-semibold text-red-600' : ''}`}>
+        <div className={`flex items-center gap-1.5 ${destacado ? 'font-semibold text-slate-700' : ''}`}>
             <Icon className="h-3.5 w-3.5 flex-shrink-0 text-brand-500" />
             <span>{texto}</span>
         </div>
     );
 }
+
+const ENLACE = 'font-semibold text-brand-700 hover:underline';
 
 function EstadoReserva({
     estado,
@@ -162,73 +145,60 @@ function EstadoReserva({
         case 'enviando':
             return null;
         case 'pendiente':
-            return <p className="mt-2 text-xs text-brand-600">Reserva en proceso… consultando su estado.</p>;
+            return <p className="mt-2 text-xs text-brand-600">Reservando…</p>;
         case 'confirmada':
             return (
-                <div className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800">
-                    <p className="flex items-center gap-1.5 font-bold">
-                        <Ticket className="h-3.5 w-3.5" /> Reserva confirmada
-                    </p>
-                    <p className="mt-1">
-                        Ticket: <span className="font-mono font-semibold">{estado.ticketId}</span>
-                    </p>
-                    <p>
-                        Código de validación: <span className="font-mono font-semibold">{estado.codigoValidacion}</span>
-                    </p>
-                </div>
+                <p className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800">
+                    ¡Listo! Tu reserva está confirmada.{' '}
+                    <Link to="/academix/reservas" className={ENLACE}>
+                        Ve tu ticket en Mis reservas
+                    </Link>
+                </p>
             );
         case 'rechazada':
             return (
-                <p className="mt-2 text-xs text-red-600">
-                    Reserva rechazada{estado.motivo ? `: ${estado.motivo}` : '.'}
+                <p className="mt-2 text-xs text-slate-600">
+                    No pudimos confirmar tu reserva. {motivoRechazoHumano(estado.motivo)}
                 </p>
             );
         case 'tiempo_agotado':
             return (
                 <p className="mt-2 text-xs text-slate-500">
-                    Tu reserva sigue en proceso. Revisa su estado en{' '}
-                    <Link to="/academix/reservas" className="font-semibold text-brand-700 hover:underline">
+                    Tu reserva sigue en proceso. Revisa cómo va en{' '}
+                    <Link to="/academix/reservas" className={ENLACE}>
                         Mis reservas
                     </Link>
                     .
                 </p>
             );
         case 'fallida': {
-            const { error } = estado;
-            if (error.kind === 'sin_carne') {
+            const m = mensajeAcademix(estado.error);
+            if (m.tipo === 'carne') {
                 return (
                     <p className="mt-2 text-xs text-amber-700">
-                        Necesitas registrar tu carné para reservar.{' '}
-                        <Link to="/cuenta" className="font-semibold text-brand-700 hover:underline">
-                            Registrar mi carné
+                        {m.texto}.{' '}
+                        <Link to="/cuenta" className={ENLACE}>
+                            Ir a mi cuenta
                         </Link>
                     </p>
                 );
             }
-            if (error.kind === 'duplicada') {
+            if (m.tipo === 'info') {
                 return (
                     <p className="mt-2 text-xs text-amber-700">
-                        Ya tienes una reserva activa para este taller.{' '}
-                        <Link to="/academix/reservas" className="font-semibold text-brand-700 hover:underline">
+                        {m.texto}{' '}
+                        <Link to="/academix/reservas" className={ENLACE}>
                             Ver mis reservas
                         </Link>
                     </p>
                 );
             }
-            const reintentable = error.kind === 'no_disponible' || error.kind === 'error';
+            const reintentable = estado.error.kind === 'no_disponible' || estado.error.kind === 'error';
             return (
-                <p className="mt-2 text-xs text-red-600">
-                    {error.kind === 'no_disponible'
-                        ? `Academix no está disponible en este momento. Intenta de nuevo ${
-                              error.retryAfterSegundos ? `en ${error.retryAfterSegundos} s` : 'más tarde'
-                          }.`
-                        : error.message}
+                <p className="mt-2 text-xs text-amber-700">
+                    {m.texto}
                     {reintentable && (
-                        <button
-                            type="button"
-                            onClick={onReintentar}
-                            className="ml-2 font-semibold text-brand-700 hover:underline"
-                        >
+                        <button type="button" onClick={onReintentar} className={`ml-2 ${ENLACE}`}>
                             Reintentar
                         </button>
                     )}

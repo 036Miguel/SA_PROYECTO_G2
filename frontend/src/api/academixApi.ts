@@ -261,6 +261,41 @@ async function mapear<T, U>(r: Promise<AcademixResult<T>>, f: (data: T) => U): P
   return res.ok ? { ok: true, data: f(res.data) } : res;
 }
 
+// Titulos de talleres ya vistos (eventoId -> titulo). Las reservas no traen
+// titulo, asi que "Mis reservas" reutiliza lo que se listo en los cursos.
+const CLAVE_TITULOS = 'yousac.academix.titulos';
+const titulosConocidos: Record<string, string> = (() => {
+  try {
+    const crudo = globalThis.sessionStorage?.getItem(CLAVE_TITULOS);
+    const parsed: unknown = crudo ? JSON.parse(crudo) : {};
+    return esObjeto(parsed) ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+})();
+
+function recordarTitulos(items: Array<{ eventoId?: unknown; titulo?: unknown }>): void {
+  let cambio = false;
+  for (const t of items) {
+    if (typeof t?.eventoId === 'string' && typeof t.titulo === 'string' && t.titulo.trim()) {
+      if (titulosConocidos[t.eventoId] !== t.titulo) {
+        titulosConocidos[t.eventoId] = t.titulo;
+        cambio = true;
+      }
+    }
+  }
+  if (!cambio) return;
+  try {
+    globalThis.sessionStorage?.setItem(CLAVE_TITULOS, JSON.stringify(titulosConocidos));
+  } catch {
+    // sin almacenamiento: queda solo en memoria
+  }
+}
+
+export function titulosTalleresConocidos(): Record<string, string> {
+  return { ...titulosConocidos };
+}
+
 export const academixApi = {
   listarTalleres: (cursoCodigo: string) =>
     mapear(
@@ -269,7 +304,10 @@ export const academixApi = {
         { method: 'GET' },
         tieneItems
       ),
-      (d) => ({ items: d.items, stale: Boolean(d.stale) })
+      (d) => {
+        recordarTitulos(d.items);
+        return { items: d.items, stale: Boolean(d.stale) };
+      }
     ),
 
   // La llave se genera una vez por intencion de clic y se reutiliza en su
