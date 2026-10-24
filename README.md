@@ -239,6 +239,8 @@ Especificación cuantitativa de atributos de calidad. Se presentan los RNF organ
 | **RNF-32** | Desacoplamiento | `reservations` y `worker` se comunican exclusivamente a través del broker; la comunicación entre `worker` y `catalog` es interna mediante contratos binarios gRPC. |
 | **RNF-33** | Inmutabilidad | La VM de desarrollo no compila código (`no build`); consume imágenes preconstruidas desde el Container Registry (`ghcr.io`). |
 
+---
+---
 
 <!-- ///////////////////////////////////////////////////////// aca inicia otra area///////////////////////////////////////////////////////// -->
 
@@ -629,96 +631,6 @@ En esta sección se documentan los casos expandidos, incluyendo descripciones de
 
 
 <!-- ///////////////////////////////////////////////////////// aca inicia otra area///////////////////////////////////////////////////////// -->
-4. Modelo 4+1 Vistas de Kruchten Actualizado: Documentación exhaustiva de las 5 
-vistas reflejando la infraestructura elástica, la red VPC, el clúster K8s, la base de 
-datos externa y los stacks ELK/Prometheus. 
-
-
-<!-- ///////////////////////////////////////////////////////// aca inicia otra area///////////////////////////////////////////////////////// -->
-
-
-
-5. Diagrama de Arquitectura de Alto Nivel / Bloques General: Esquema macro 
-integrado que ilustre la topología completa (VPC, Ingress, Pods gRPC, BD externa, 
-ELK, Prometheus, Grafana, Catálogo federado y conexión con Academix Pass). 
-
-
-<!-- ///////////////////////////////////////////////////////// aca inicia otra area///////////////////////////////////////////////////////// -->
-
-
-6. Diagrama de Flujo del Pipeline CI/CD: Esquema detallado que incluya tests, 
-coverage (75%), build, push a registry, deploy, Smoke Tests y telemetría. 
-
-
-<!-- ///////////////////////////////////////////////////////// aca inicia otra area///////////////////////////////////////////////////////// -->
-
-
-7. Matriz de Decisiones Técnicas (Qué, Por qué y Para qué): Justificación técnica 
-formal ampliada con: Terraform, Ansible, ELK Stack, Prometheus, Grafana, Smoke 
-Tests y Algoritmo de Recomendación. 
-
-<!-- ///////////////////////////////////////////////////////// aca inicia otra area///////////////////////////////////////////////////////// -->
-
-
-8. Matriz SOLID: Justificación analítica detallando Dónde, Cómo y Por qué se aplicaron 
-los 5 principios en los módulos de federación e integración. 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
----
----
-
-
-
 ---
 ---
 
@@ -757,27 +669,16 @@ Documentación completa de las 5 vistas: Vista Lógica, Vista de Procesos,  Vist
 
 ![CDU8](img/Modelo4+1VistasCDU8.svg)
 
----
+* CDU-11: Explorar catálogo y reservar cupo
+![Modelo 4+1 — CDU-AP-1](img/Modelo4+1VistasCDU-AP1.png)
 
-## Vista de Procesos — Diagramas de Secuencia
+* CDU-12: Verificar credencial o diploma
+![Modelo 4+1 — CDU-AP-2](img/Modelo4+1VistasCDU-AP2.png)
 
-La Vista de Procesos describe el comportamiento del sistema **en tiempo de ejecución**: qué componente habla con cuál, en qué orden y qué viaja en cada mensaje. Se documentan los dos flujos del Cuaderno de Apuntes (CU9), por ser los que atraviesan la mayor cantidad de capas de la arquitectura: cliente web → API Gateway → malla gRPC → base de datos.
+* CDU-13: Emitir certificado
+![Modelo 4+1 — CDU-AP-3](img/Modelo4+1VistasCDU-AP3.png)
 
-* Guardar un apunte con validación de marcas de tiempo (`CU9-3`)
 
-![SecuenciaGuardarApunte](img/Secuencia_GuardarApunte.png)
-
-En este flujo se aprecian tres decisiones de diseño de la Fase 2:
-
-1. El **API Gateway** resuelve la duración de la grabación contra `catalog-service` **antes** de invocar a `playback-service`, y se la entrega ya resuelta. El microservicio de Go no necesita conocer al catálogo, y el cliente no puede falsear ese valor porque no lo envía él.
-2. El `usuarioId` se toma del **token validado por el Gateway**, nunca del cuerpo de la petición. Es lo que hace cumplible el aislamiento por estudiante (RF-060).
-3. La **validación de las marcas de tiempo ocurre antes de escribir en la base de datos** (RF-059): un apunte con una referencia temporal inválida nunca llega a persistirse.
-
-* Recuperar el apunte al abrir la clase (`CU9-6`)
-
-![SecuenciaRecuperarApunte](img/Secuencia_RecuperarApunte.png)
-
-La consulta filtra **siempre** por `usuario_id_ref`. El aislamiento no depende de una comprobación adicional en una capa superior, sino de la forma misma de la consulta. Si el estudiante no tiene apunte previo, el panel abre en blanco: es un caso normal, no un error de la aplicación.
 
 ---
 
@@ -797,238 +698,102 @@ Representa la topología objetivo del **entorno de producción** sobre Google Ku
 | **Container Registry** | Las imágenes se construyen y publican desde el pipeline de CI con versionado semántico; los nodos solo hacen *pull*. Está prohibido construir imágenes dentro del clúster. | RNF-29 |
 | **Rolling updates** | Las actualizaciones se aplican sin indisponibilidad percibida por el usuario final. | RNF-30 |
 
+
+
+## Vista de Despliegue (Física) - Docker Compose / VM de desarrollo
+
+![Vista de Despliegue](img/VistaDespliegue_AcademixPass.png)
+
+Topología física de la VM de desarrollo y actores externos:
+- **VM de desarrollo (/opt/academix):** Instancia con Docker Engine y Docker Compose que ejecuta 6 contenedores:
+  - `caddy:2`: Reverse proxy y terminador TLS público (puertos `:80` y `:443`).
+  - `academix-catalog`: Servicio de catálogo (`:3001` HTTP, `:50051` gRPC internos).
+  - `academix-reservations`: Servicio productor de reservas (`:3002` HTTP interno).
+  - `academix-worker`: Consumidor asíncrono (`:3003` healthcheck interno).
+  - `rabbitmq:3.13-management`: Message Broker AMQP (`:5672` interno).
+  - `postgres:16`: Base de datos relacional (`:5432` interno) con esquemas `catalogo` y `reservas`.
+- **Borde único (Regla R9):** Solo los puertos 80, 443 (web) y 22 (SSH administrativo) están abiertos en el firewall; la comunicación inter-servicios ocurre exclusivamente dentro de la red privada puente de Docker.
+- **Volúmenes persistentes:** `caddy_data` (certificados TLS), `rabbitmq_data` (mensajes durables) y `pg_data` (almacenamiento de base de datos).
+- **Despliegue inmutable (Regla R8):** Prohibido el uso de la directiva `build:` en la VM. Las imágenes se descargan directamente desde el Container Registry (`ghcr.io`).
+
 ---
+---
+
+
+<!-- ///////////////////////////////////////////////////////// aca inicia otra area///////////////////////////////////////////////////////// -->
+
+# Diagrama de Arquitectura de Alto Nivel / Bloques General 
+Esquema macro integrado que ilustra la topología completa (VPC, Ingress, Pods gRPC, BD externa, ELK, Prometheus, Grafana, Catálogo federado y conexión con Academix Pass). 
+
+![Limpieza](img/diagrama-arquitectura-general.svg)
+
+
+
+
+<!-- ///////////////////////////////////////////////////////// aca inicia otra area///////////////////////////////////////////////////////// -->
+***
+
 
 ## Diagrama de flujo del Pipeline CI/CD
 
 El ciclo de integración y entrega está automatizado con **GitHub Actions**, en el workflow `.github/workflows/ci-cd.yml`. El diagrama representa el flujo completo, desde el disparador hasta la publicación de las imágenes en el Container Registry.
 
-![PipelineCICD](img/Pipeline_CICD.jpg)
+![PipelineCICD](img/diagrama-pipeline-cicd.svg)
 
-### Fase de Integración Continua (CI)
 
-Se dispara ante cada **Pull Request** hacia `main` o `develop`, y también ante el **push de un tag de release**. En ambos casos se ejecutan **los cuatro jobs de pruebas en paralelo** —en el diagrama las flechas se reparten entre los disparadores únicamente por legibilidad—, uno por cada lenguaje del backend políglota:
 
-| Job | Lenguaje | Comando |
-| :--- | :--- | :--- |
-| `test-catalog-service` | TypeScript | `npm ci && npm test` (vitest) |
-| `test-identity-service` | TypeScript | `npm ci && npm test` (vitest) |
-| `test-playback-service` | Go | `go test ./... -v` |
-| `test-analytics-service` | Python | `python -m pytest -v` |
+***
 
-### Cortocircuito ante fallo
 
-El job de empaquetado declara `needs:` sobre los cuatro jobs de pruebas. Si **cualquiera** de las suites falla, el pipeline se detiene y **no se construye ni se publica ninguna imagen**. Esta dependencia es lo que hace imposible que llegue al Registry una imagen sin validar, incluso cuando el disparador no fue un Pull Request (RNF-28).
+<!-- ///////////////////////////////////////////////////////// aca inicia otra area///////////////////////////////////////////////////////// -->
 
-### Fase de Empaquetado (Build & Push)
+# Matriz de Decisiones Técnicas (Qué, Por qué y Para qué)
 
-Se ejecuta únicamente cuando el disparador fue un **tag de release**, condición expresada como `if: startsWith(github.ref, 'refs/tags/v')`. Una estrategia de **matriz** construye las seis imágenes del sistema y las publica en **GitHub Container Registry** bajo `ghcr.io/<owner>/<servicio>:<tag>`, tomando el nombre del tag como versión semántica de la imagen (RNF-29):
+Justificación técnica de las decisiones de infraestructura, observabilidad, calidad y analítica de **YoUSAC**, que convive con **Academix Pass & CertiHub**.
 
-`frontend` · `api-gateway` · `identity-service` · `catalog-service` · `playback-service` · `analytics-service`
 
-### Seguridad de credenciales
+| Decisión | Qué | Por qué | Para qué | Alternativas descartadas | Estado |
+|---|---|---|---|---|---|
+| **Terraform** (IaC) | Describe en archivos `.tf` la VPC, subredes pública y privada, Cloud NAT, firewall, IP global estática y el clúster GKE Autopilot de YoUSAC. El estado vive en un bucket de GCS con prefijo propio y bloqueo. El bucket de Material Adjunto se adopta con `import`. | La consigna prohíbe crear recursos por consola. Un archivo declarativo es versionable, revisable en un PR y **idempotente**: aplicarlo dos veces no duplica nada. El estado remoto permite que el runner efímero de GitHub Actions sepa qué ya existe. | Reproducir el entorno completo desde cero con un tag, evitar la deriva entre lo desplegado y lo documentado, y poder destruir y recrear el ambiente para ahorrar costo. | Consola web (no reproducible ni auditable); scripts `gcloud` imperativos (no detectan cambios ni deriva); Deployment Manager (específico de GCP y en desuso). |  YoUSAC y Academix, con estados separados |
+| **Ansible** | Configura de forma desatendida lo que Terraform crea. En YoUSAC aplica Secrets, ConfigMap, Deployments, Services, Redis con PVC e Ingress en GKE con el módulo `kubernetes.core`. En Academix instala Docker, Docker Compose, K3s, usuarios de despliegue y SSH seguro en las 2 VMs. | Terraform aprovisiona recursos pero no es la herramienta adecuada para configurar su interior. Ansible no necesita agente, es declarativo y reejecutable, y los secretos llegan por variables de entorno sin escribirse en el repo. | Dejar los entornos listos y homogéneos sin pasos manuales, y separar responsabilidades: Terraform crea, Ansible configura y despliega. | Scripts bash con `envsubst` (frágiles, sin control de estado); Helm (más piezas para una app de tamaño académico); configurar a mano por SSH (no reproducible). | implementado |
+| **ELK Stack** | Elasticsearch, un recolector de logs (Fluent Bit como DaemonSet) y Kibana para centralizar los logs de todos los pods de YoUSAC. | Con 8 servicios y 2 réplicas cada uno, `kubectl logs` pod por pod no escala: hay que correlacionar una petición que cruza gateway, gRPC y base de datos. Los logs de un pod se pierden al reiniciarse. | Buscar y correlacionar errores entre servicios, auditar eventos (login, descargas, federación) y diagnosticar fallas después de ocurridas. | Solo `kubectl logs` (efímero, sin búsqueda); Cloud Logging (válido, pero acopla la observabilidad a GCP); Loki (más ligero, pero la consigna pide ELK). | 🔲 Por implementar |
+| **Prometheus** | Recolector de métricas por *scraping* de `/metrics` de pods y nodos, con serie temporal y reglas de alerta. En Academix se despliega con un HelmChart de K3s y se verifica que los *targets* estén arriba. | Un modelo *pull* encaja con Kubernetes: descubre pods solo y no exige que cada servicio sepa dónde reportar. Permite alertar por estado real (disponibilidad, reinicios, consumo). | Medir la salud y la capacidad de los servicios y disparar alertas antes de que un usuario note la falla; base cuantitativa para dimensionar réplicas y recursos. | Solo Cloud Monitoring (menos portable); agentes *push* tipo StatsD (más configuración por servicio); sin métricas (decidir a ciegas). | implementado |
+| **Grafana** | Visualización de las métricas de Prometheus con dashboards provisionados desde código (infraestructura y negocio). | Los datos de Prometheus son difíciles de leer en crudo. Provisionar dashboards como código evita configurarlos a mano en la interfaz y los hace reproducibles con cada despliegue. | Dar a quien opera y a quien evalúa una vista única del estado del sistema: CPU y memoria por pod, reinicios, solicitudes y, en el negocio, uso del catálogo y reproducciones. | Gráficas manuales en la consola de GCP (no versionadas); Kibana para métricas (no es su fortaleza). | implementado |
+| **Smoke Tests** | Verificaciones rápidas después del despliegue: la URL pública responde 200 por HTTPS, la API de federación contesta y un login de prueba funciona; si fallan, el job falla y se revierte con `kubectl rollout undo`. En Academix son `curl` con reintentos y espera a que el certificado esté listo. | Los tests unitarios prueban código en aislamiento, no que el entorno desplegado funcione de punta a punta (Ingress, certificado, secretos, conexión a Cloud SQL). Un Deployment puede quedar «Running» y aun así devolver errores. | Detectar al instante un despliegue roto antes de que lo vea un usuario, y que el pipeline tenga un criterio objetivo de éxito. | Verificación manual (lenta y olvidable); basarse solo en `rollout status` (no prueba la ruta completa); tests E2E completos (más lentos y frágiles para cada despliegue). | implementado |
+| **Algoritmo de Recomendación** (`popularidad_valoracion_v2`) | Filtrado colaborativo simplificado en `analytics-service`. Para cada clase candidata calcula `score = (vistas / máx. vistas) × 0.6 + (promedio de valoración / 5) × 0.4`, escalado a 0–100. Excluye lo que el usuario ya vio, toma un grupo 5 veces mayor que el límite para que una clase menos vista pero mejor valorada pueda competir, ordena y devuelve las mejores. El ranking se cachea en Redis y cada recomendación se guarda en `recomendacion_usuario`. | La versión 1 ordenaba solo por popularidad y premiaba clases muy vistas pero mal valoradas. Combinar popularidad con calidad percibida da mejores resultados sin necesitar un modelo entrenado. Los pesos 0.6 y 0.4 son constantes explícitas y fáciles de ajustar. Es determinista y se prueba con tests unitarios. | Sugerir contenido relevante a cada estudiante y mejorar la retención, con respuesta rápida gracias a la caché y con trazabilidad de qué se recomendó, a quién, cuándo y con qué versión del algoritmo. | Orden solo por vistas (v1: sesgado a lo popular); filtrado colaborativo personalizado o modelos de ML (requieren más datos de los que hay y más infraestructura); aleatorio (sin valor). Limitación conocida: no personaliza por historial individual ni incluye aún las clases federadas. | implementado |
 
-La autenticación contra el Registry usa `secrets.GITHUB_TOKEN`, un **Repository Secret** que GitHub inyecta y **rota en cada ejecución**, por lo que nunca queda expuesto en el repositorio. La publicación es **100% responsabilidad del pipeline**: está prohibida la subida manual de imágenes, y ninguna se construye dentro del clúster de producción.
 
 
----
----
 
-# Diseño del Modelado de Datos 
-* Diagrama Entidad-Relación (DER) mapeando objetos programables en base 
-de datos (SPs, Vistas, Funciones, Triggers) 
 
-Cuatro bases de datos principales, aplicando el patrón Database per Microservice:
 
-### Microservicio de analitica
-Este microservicio, desarrollado en **Python**, se encarga de procesar y analizar los datos de interacción de los usuarios con la plataforma, generando métricas de tendencias, rankings y recomendaciones académicas. La base de datos asociada almacena información histórica de visualización, calificaciones y preferencias de los estudiantes.
+***
+<!-- ///////////////////////////////////////////////////////// aca inicia otra area///////////////////////////////////////////////////////// -->
 
-![Relacional1](img/Vista_analitics_2.png)
+# Matriz SOLID — Módulos de Federación e Integración
 
-### Microservicio de catalogo
-Este microservicio, desarrollado en **TypeScript**, gestiona el catálogo de cursos y clases grabadas, incluyendo la estructura académica, la información de los docentes y los recursos asociados. La base de datos correspondiente contiene tablas relacionales que representan escuelas, secciones, semestres, cursos y clases.
+Análisis de dónde, cómo y por qué se aplicaron los cinco principios en los módulos que integran YoUSAC con el catálogo del Grupo 10 y exponen el catálogo propio.
 
-![Relacional1](img/Vista_catalog_2.png)
+**Módulos analizados**
 
-### Microservicio de Identificación y permisos (RBAC)
-Aca se encuentra el microservicio encargado de la autenticación y autorización de los usuarios, implementando un control de acceso basado en roles (RBAC). La base de datos asociada almacena información de cuentas institucionales, roles asignados y auditorías de cambios en permisos.
+| Módulo | Ruta | Responsabilidad |
+|---|---|---|
+| `federation-service` | `backend/services/federation-service/src/` (`server.ts`, `peerClient.ts`, `mapper.ts`) | Único componente que habla con el aliado |
+| Adaptador del gateway | `backend/api-gateway/src/federation/externalCatalog.ts` | Convierte clases externas al formato de las locales |
+| API de federación | `backend/api-gateway/src/routes/federationRoutes.ts` | Expone el catálogo de YoUSAC al aliado |
+| Buscador unificado | `backend/api-gateway/src/routes/catalogRoutes.ts` (`/buscar`) | Mezcla clases locales y externas |
+| Interfaz | `frontend/src/components/OrigenBadge.tsx`, `ResultadosClases.tsx` | Etiqueta de origen y resultados |
 
-![Relacional1](img/Vista_identity_catalog_2.png)
+| Principio | Dónde | Cómo | Por qué | Límite honesto / mejora |
+|---|---|---|---|---|
+| **S — Responsabilidad única** | `mapper.ts`, `peerClient.ts` y `server.ts` en `federation-service`; `externalCatalog.ts`; `federationRoutes.ts`; `OrigenBadge` y `ResultadosClases` | Cada archivo cambia por una sola razón. `mapper.ts` solo traduce el contrato del aliado al formato interno con funciones puras, sin red. `peerClient.ts` solo hace HTTP con timeout y caché. `server.ts` solo enruta y degrada con elegancia cuando el aliado falla. En el gateway, `externalCatalog.ts` solo convierte ids y formatos; la validación de la llave (`requireFederationKey`) está separada de los manejadores de ruta. En el frontend, `OrigenBadge` solo pinta la etiqueta y `ResultadosClases` solo busca y pagina. | Si el aliado cambia su contrato, solo se toca el mapper; si cambia la política de reintentos o caché, solo el cliente. Las funciones puras se prueban sin servidor: las 8 pruebas del mapper corren en milisegundos. | `catalogRoutes.ts` ya concentra muchas rutas y la de `/buscar` suma lógica de mezcla; sería más limpio extraerla a un servicio de búsqueda. |
+| **O — Abierto/cerrado** | Gateway (`esClaseExterna` en las rutas de detalle, capítulos y materiales); `catalog-service`, `playback-service` y `analytics-service`; `OrigenBadge` | La integración se agregó **extendiendo** sin modificar los servicios existentes: no cambió el `.proto` de catálogo, ni la base de datos, ni los servicios de reproducción y analítica. Una clase externa recibe un id sintético (`1.000.000.000 + id del aliado`) y por eso apuntes, marcadores, avance y foro funcionan sin tocar su código. `OrigenBadge` pinta cualquier origen por `tipo` y `etiqueta`, así que un tercer origen no exige cambiar la interfaz. | Evita regresiones en módulos ya probados y desplegados: añadir federación no pone en riesgo el catálogo local. | **Parcial.** Las rutas del gateway sí se editaron con una rama `if` por clase externa, y el id sintético asume un solo aliado. Para varios aliados convendría un registro de proveedores (patrón estrategia) en lugar de ramas. |
+| **L — Sustitución de Liskov** | `detalleExternoComoLocal`, `capitulosExternosComoLocal`, `materialesExternosComoLocal` | Una clase externa se entrega con **la misma forma** que una local (`resumen`, `fechaImpartida`, capítulos, materiales). `ClaseDetailPage`, `YouTubePlayer`, `NotesEditor` y `ChapterMarkers` la consumen sin saber de dónde viene; solo la agrupan con un campo extra `origen`. | Se puede sustituir una clase local por una externa sin que los consumidores se rompan, que es lo que hace posible la «reproducción híbrida» transparente. | **Parcial.** La sustitución no es total: la página debe consultar `origen.tipo` para ocultar «Inscribirme» (no hay sección local), y el material externo trae `urlExterna` en lugar de descarga propia. Es una excepción localizada y documentada. |
+| **I — Segregación de interfaces** | Contrato de federación v1 (`docs/federacion-api.md`); API interna de `federation-service`; `OrigenBadge` | El contrato público tiene solo 3 operaciones de lectura (`/info`, `/clases`, `/clases/{id}`): el aliado no ve nada del resto del sistema. El `federation-service` ofrece al gateway solo `/health`, `/clases` y `/clases/:id`, sin exponer la llave ni los detalles HTTP del aliado. `OrigenBadge` recibe únicamente el objeto `origen`, no la clase completa. | Cada consumidor depende solo de lo que usa; reduce el acoplamiento y la superficie de ataque (solo `GET`, autenticación por llave). Cambiar el catálogo interno no obliga a cambiar el contrato. | El gateway recibe las respuestas del servicio como `any`; tipar los DTO compartidos reforzaría el contrato. |
+| **D — Inversión de dependencias** | Gateway → `federation-service`; `federation-service` → configuración; frontend → `catalogApi`; Kubernetes (ConfigMap y Secret) | El gateway depende de una **URL abstracta** (`FEDERATION_SERVICE_URL`), no del aliado concreto. El servicio depende de `FEDERATION_PEER_URL` y `FEDERATION_PEER_KEY`, inyectados por entorno: cambiar de Grupo 10 a otro grupo es un cambio de configuración, no de código. La llave vive solo en un Secret. El mapper depende de la **forma del contrato**, no del cliente HTTP. La interfaz consume `catalogApi`, no `fetch` directo. | Los módulos de alto nivel (búsqueda, reproducción) no dependen de los detalles de bajo nivel (URL, formato, llave del aliado). Permite desplegar el mismo código en cualquier entorno y probar sin red. | **Parcial.** `peerClient.ts` importa la configuración y `fetch` directamente, sin una interfaz inyectable; por eso las pruebas cubren el mapper pero no el cliente. Definir una interfaz `PeerClient` e inyectarla en `server.ts` permitiría simular al aliado en las pruebas. |
 
 
-### Microservicio de reproducción y control de avance (Checkpoints)
-En este microservicio, desarrollado en **Go**, se encarga de gestionar la reproducción de las clases grabadas y el registro del progreso de visualización mediante checkpoints. La base de datos correspondiente almacena información detallada sobre el avance de los estudiantes, incluyendo marcas de tiempo precisas y la relación con la jerarquía académica (Unidad/Tema).
-
-![Relacional1](img/Vista_playback_2.png)
-
-#### Extensión de Fase 2: tabla `apunte` (Cuaderno de Apuntes Markdown)
-
-El Cuaderno de Apuntes se modela en **`playback_db`** y no en el catálogo porque el apunte pertenece al **estudiante**, no a la clase — exactamente igual que el checkpoint de avance. Este microservicio ya es el dueño del dominio «lo que un estudiante hace sobre una grabación en un instante dado».
-
-![Relacional2](img/Vista_playback_3.png)
-
-| Elemento | Propósito | RF que satisface |
-| :--- | :--- | :--- |
-| `UNIQUE (usuario_id_ref, clase_id_ref)` | Garantiza **un único apunte vigente por estudiante y clase**, resolviendo el guardado como una operación de creación o actualización atómica. Evita la condición de carrera del autoguardado del editor. | RF-056 |
-| `INDEX (usuario_id_ref, fecha_actualizacion DESC)` | Resuelve el listado «Mis Apuntes» ordenado por última modificación sin ordenamiento adicional. | RF-057 |
-| Filtrado por `usuario_id_ref` en toda consulta | El aislamiento entre estudiantes queda garantizado por la forma de las consultas, no por una verificación en una capa superior. | RF-060, RNF-33 |
-| `contenido_markdown TEXT` | Conserva íntegro el Markdown redactado, con sus marcas de tiempo embebidas. Límite de 64 KB aplicado en la capa de negocio. | RF-054, RNF-32 |
-
-Al igual que el resto de `playback_db`, `usuario_id_ref` y `clase_id_ref` son **referencias lógicas** a `identity_catalog_db` y `catalog_db`: no existe clave foránea física porque pertenecen a bases de datos distintas, según el patrón *Database per Microservice*.
-
----
----
-
-# Diseño UI/UX (Mockups) 
-En esta parte se presentan los wireframes y mockups interactivos de la plataforma web **YoUSAC**, mostrando la interfaz de usuario y la experiencia de navegación para los diferentes actores del sistema.
-
-* Login Institucional con validación de dominio 
-
-![Relacional1](img/Login.png)
-
-## Mockups del Administrador de TI
-
-* Home / Dashboard
-
-![Relacional1](img/HomeAdmin.png)
-
-
-* Catálogo
-
-![Relacional1](img/CatalogoAdmin.png)
-
-* Analítica Académica
-
-![Relacional1](img/AnaliticaAdmin.png)
-
-* Usuarios
-
-![Relacional1](img/UsuariosAdmin.png)
-
-* Catalogo Académico
-
-![Relacional1](img/CatalogoAcademico.png)
-
-* Catalogo de Clases
-
-![Relacional1](img/CatalogoClases.png)
-
-
-* Configuración de Cuenta
-
-![Relacional1](img/CuentaAdmin.png)
-
-
-## Mockups del Catedrático
-El unico apartado que cambia respecto al administrador es la **Mis Secciones** donde aparecen únicamente las secciones que el catedrático tiene asignadas, con la opción de crear nuevas clases, subir grabaciones y asignar estudiantes.
-
-![Relacional1](img/misSecciones.png)
-
-* Creación de Clases
-
-![Relacional1](img/CrearClase.png)
-
-## Mockups del Auxiliar
-En el apartado de **Mis Secciones** el auxiliar puede ver únicamente las secciones que tiene asignadas, con la opción de matricular estudiantes y ver el avance de los mismos.
-
-![Relacional1](img/MisClasesAux.png)
-
-## Mockups del Estudiante
-En el apartado de **Mis Clases** el estudiante puede ver únicamente las secciones en las que está matriculado, con la opción de ver las grabaciones, consultar el avance y recibir notificaciones.
-
-![Relacional1](img/AsignacionEstudiente.png)
-
----
----
-
-# Diseño UI/UX Fase 2 (Quetxal TV) — Mockups Nuevos
-Esta sección documenta los wireframes/mockups de las 5 funcionalidades nuevas incorporadas en el **Proyecto Fase 2**.
-
-## A. Foro de Dudas anclado al minuto exacto
-Permite a los estudiantes formular preguntas ancladas a un instante exacto del video mientras lo reproducen. Las dudas quedan marcadas sobre la barra de progreso, se organizan en hilos de respuesta visibles para el resto de la comunidad del curso, y el catedrático o auxiliar puede responder y marcar la respuesta correcta como verificada.
-
-* A1 — Reproductor con marcadores de dudas (Estudiante)
-
-![A1](img/Fase2_A1_ReproductorDudas.png)
-
-* A2 — Modal "Nueva duda" (Estudiante)
-
-![A2](img/Fase2_A2_ModalNuevaDuda.png)
-
-* A3 — Panel del hilo de dudas (Estudiante/Catedrático/Auxiliar)
-
-![A3](img/Fase2_A3_HiloDudas.png)
-
-* A4 — Formulario de respuesta (Catedrático/Auxiliar/Estudiante)
-
-![A4](img/Fase2_A4_FormularioRespuesta.png)
-
-## B. Cuaderno de Apuntes Markdown con Marcadores de Tiempo
-Ofrece al estudiante un editor de notas en formato Markdown, integrado junto al reproductor, en el que puede insertar marcas de tiempo vinculadas al video para saltar directamente al punto exacto de la grabación al revisar el apunte. Los apuntes se guardan por clase y curso, y pueden exportarse a PDF o Markdown.
-
-* B1 — Panel lateral de apuntes (Estudiante)
-
-![B1](img/Fase2_B1_PanelApuntes.png)
-
-* B2 — Inserción de marca de tiempo (Estudiante)
-
-![B2](img/Fase2_B2_InsertarMarca.png)
-
-* B3 — Listado "Mis Apuntes" (Estudiante)
-
-![B3](img/Fase2_B3_MisApuntes.png)
-
-* B4 — Menú de exportación (Estudiante)
-
-![B4](img/Fase2_B4_MenuExportar.png)
-
-## C. Segmentación por Capítulos (Video Chapters)
-Permite al catedrático o auxiliar dividir una clase grabada en capítulos temáticos con título y tiempo de inicio. El estudiante ve la barra de progreso segmentada por capítulo y puede saltar entre ellos desde un índice de navegación.
-
-* C1 — Reproductor con barra segmentada + índice de capítulos (Estudiante)
-
-![C1](img/Fase2_C1_ReproductorCapitulos.png)
-
-* C2 — Panel de gestión de capítulos (Catedrático/Auxiliar)
-
-![C2](img/Fase2_C2_GestionCapitulos.png)
-
-## D. Repositorio de Material Adjunto
-Permite al catedrático o auxiliar publicar material de apoyo (presentaciones, guías, código de laboratorio) asociado a una clase, con control de versiones y validación de tipo de archivo. Los estudiantes pueden consultar y descargar el material desde la vista de la clase.
-
-* D1 — Lista de material adjunto en la vista de clase (Estudiante)
-
-![D1](img/Fase2_D1_ListaMaterial.png)
-
-* D2 — Panel de carga/gestión de materiales (Catedrático/Auxiliar)
-
-![D2](img/Fase2_D2_GestionMaterial.png)
-
-## E. Playlists de Repaso
-Permite al estudiante organizar clases y fragmentos de interés en listas de reproducción personalizadas, ya sea para repaso individual (privadas) o para compartir con otros compañeros mediante un enlace (públicas).
-
-* E1 — Vista "Mis Playlists" (Estudiante)
-
-![E1](img/Fase2_E1_MisPlaylists.png)
-
-* E2 — Modal "Crear/editar playlist" (Estudiante)
-
-![E2](img/Fase2_E2_CrearPlaylist.png)
-
-* E3 — Detalle de una playlist (Estudiante)
-
-![E3](img/Fase2_E3_DetallePlaylist.png)
-
-* E4 — Selector "Agregar a playlist" (Estudiante)
-
-![E4](img/Fase2_E4_AgregarAPlaylist.png)
-
-* E5 — Vista pública de playlist compartida (visitante)
-
-![E5](img/Fase2_E5_PlaylistPublica.png)
-
----
----
+<hr style="border: 2px solid #032095;">
 
 ## Conclusiones
 La plataforma **YoUSAC** representa una solución estratégica para transformar la forma en que los estudiantes acceden al contenido académico. A través del modelado de requerimientos, casos de uso, arquitectura, datos e interfaces, se logró definir una propuesta sólida que responde a necesidades reales de organización, accesibilidad y seguimiento del aprendizaje.
