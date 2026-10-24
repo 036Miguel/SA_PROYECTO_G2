@@ -8,6 +8,8 @@
  * `kind` para que los componentes no dependan de codigos HTTP crudos.
  */
 
+import { extraerNombreArchivoPdf, resolverUrlVerificacion } from '../utils/certificadosAcademix';
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080';
 
 export interface TallerAcademix {
@@ -43,6 +45,35 @@ export interface ReservaAceptada {
   trackingId: string;
   estado: string;
 }
+
+export type EstadoCertificadoAcademix = 'valido' | 'revocado';
+
+export interface CertificadoAcademix {
+  certificadoId: string;
+  diplomaId?: string;
+  eventoId?: string;
+  eventoTitulo: string;
+  eventoNombre: string;
+  curso?: string;
+  fechaEmision: string;
+  emitidoEn?: string;
+  fechaExpiracion?: string;
+  creditos?: number;
+  estado: EstadoCertificadoAcademix;
+  codigoAutenticidad: string;
+  codigoVerificacion: string;
+  urlVerificacion: string;
+  url_verificacion?: string;
+}
+
+export interface CertificadoPdfDescargado {
+  blob: Blob;
+  filename: string;
+}
+
+export type DescargarCertificadoPdfResult =
+  | { ok: true; data: CertificadoPdfDescargado; blob: Blob; filename: string }
+  | { ok: false; error: AcademixError };
 
 export type AcademixErrorKind = 'sin_carne' | 'duplicada' | 'no_encontrada' | 'no_disponible' | 'invalida' | 'error';
 
@@ -118,6 +149,91 @@ const esReservaAcademix: Validador<ReservaAcademix> = (v): v is ReservaAcademix 
 
 const tieneItems = <T extends { items: unknown[] }>(v: unknown): v is T => esObjeto(v) && Array.isArray(v.items);
 
+const ESTADOS_CERTIFICADO: readonly string[] = ['valido', 'revocado'];
+
+const textoNoVacio = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+function esCertificadoCrudo(v: unknown): v is Record<string, unknown> {
+  if (!esObjeto(v)) return false;
+  if (!textoNoVacio(v.certificadoId)) return false;
+  if (typeof v.estado !== 'string' || !ESTADOS_CERTIFICADO.includes(v.estado)) return false;
+  const nombreEvento = textoNoVacio(v.eventoTitulo) || textoNoVacio(v.eventoNombre);
+  const codigo = textoNoVacio(v.codigoAutenticidad) || textoNoVacio(v.codigoVerificacion);
+  return Boolean(nombreEvento && codigo);
+}
+
+const esListaCertificados: Validador<{ items: Record<string, unknown>[] }> = (
+  v
+): v is { items: Record<string, unknown>[] } => tieneItems(v) && v.items.every(esCertificadoCrudo);
+
+function normalizarCertificado(c: Record<string, unknown>): CertificadoAcademix {
+  const eventoNombre = textoNoVacio(c.eventoNombre) || textoNoVacio(c.eventoTitulo);
+  const eventoTitulo = textoNoVacio(c.eventoTitulo) || eventoNombre;
+  const codigoVerificacion = textoNoVacio(c.codigoVerificacion) || textoNoVacio(c.codigoAutenticidad);
+  const codigoAutenticidad = textoNoVacio(c.codigoAutenticidad) || codigoVerificacion;
+  const fechaEmision = textoNoVacio(c.fechaEmision) || textoNoVacio(c.emitidoEn);
+  const urlVerificacion = resolverUrlVerificacion(c) ?? '';
+
+  return {
+    certificadoId: textoNoVacio(c.certificadoId),
+    ...(textoNoVacio(c.diplomaId) ? { diplomaId: textoNoVacio(c.diplomaId) } : {}),
+    ...(textoNoVacio(c.eventoId) ? { eventoId: textoNoVacio(c.eventoId) } : {}),
+    eventoTitulo,
+    eventoNombre,
+    ...(textoNoVacio(c.curso) ? { curso: textoNoVacio(c.curso) } : {}),
+    fechaEmision,
+    ...(textoNoVacio(c.emitidoEn) ? { emitidoEn: textoNoVacio(c.emitidoEn) } : {}),
+    ...(textoNoVacio(c.fechaExpiracion) ? { fechaExpiracion: textoNoVacio(c.fechaExpiracion) } : {}),
+    ...(typeof c.creditos === 'number' ? { creditos: c.creditos } : {}),
+    estado: c.estado as EstadoCertificadoAcademix,
+    codigoAutenticidad,
+    codigoVerificacion,
+    urlVerificacion,
+    ...(textoNoVacio(c.url_verificacion) ? { url_verificacion: textoNoVacio(c.url_verificacion) } : {}),
+  };
+}
+
+async function pedirCertificados(): Promise<AcademixResult<{ items: CertificadoAcademix[] }>> {
+  return mapear(
+    pedir<{ items: Record<string, unknown>[] }>('/api/academix/certificados', { method: 'GET' }, esListaCertificados),
+    (d) => ({ items: d.items.map(normalizarCertificado) })
+  );
+}
+
+async function pedirCertificadoPdf(certificadoId: string): Promise<DescargarCertificadoPdfResult> {
+  const id = typeof certificadoId === 'string' ? certificadoId.trim() : '';
+  if (!id) {
+    return { ok: false, error: normalizarErrorAcademix(400, null) };
+  }
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/academix/certificados/${encodeURIComponent(id)}/pdf`, {
+      method: 'GET',
+      credentials: 'include',
+    });
+  } catch {
+    return { ok: false, error: normalizarErrorAcademix(0, null) };
+  }
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as unknown;
+    return {
+      ok: false,
+      error: normalizarErrorAcademix(response.status, body, response.headers.get('Retry-After')),
+    };
+  }
+  const blob = await response.blob().catch(() => null);
+  if (!blob || blob.size === 0) {
+    return { ok: false, error: normalizarErrorAcademix(response.status, null) };
+  }
+  const filename = extraerNombreArchivoPdf(response.headers.get('Content-Disposition'), id);
+  return {
+    ok: true,
+    data: { blob, filename },
+    blob,
+    filename,
+  };
+}
+
 async function pedir<T>(path: string, init: RequestInit = {}, validar?: Validador<T>): Promise<AcademixResult<T>> {
   let response: Response;
   try {
@@ -177,4 +293,9 @@ export const academixApi = {
       pedir<{ items: ReservaAcademix[] }>('/api/academix/reservas', { method: 'GET' }, tieneItems),
       (d) => ({ items: d.items })
     ),
+
+  listarCertificados: pedirCertificados,
+  obtenerMisCertificados: pedirCertificados,
+  descargarCertificadoPdf: pedirCertificadoPdf,
+  descargarCertificado: pedirCertificadoPdf,
 };

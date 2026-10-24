@@ -180,4 +180,171 @@ describe('academixApi', () => {
     expect(await academixApi.listarMisReservas()).toEqual({ ok: true, data: { items: [] } });
     expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/academix\/reservas$/);
   });
+
+  it('listarCertificados y obtenerMisCertificados validan items (valido y revocado) con credenciales', async () => {
+    const rawItems = [
+      {
+        certificadoId: 'cert-1',
+        diplomaId: 'dip-1',
+        eventoId: 'evt-1',
+        eventoNombre: 'Taller de Kubernetes',
+        curso: 'Redes de Computadoras 2',
+        emitidoEn: '2026-10-20T15:00:00Z',
+        creditos: 2,
+        estado: 'valido',
+        codigoVerificacion: 'VER-001',
+        url_verificacion: 'https://academix.usac.edu.gt/verificar/VER-001',
+      },
+      {
+        certificadoId: 'cert-2',
+        eventoTitulo: 'Seguridad en APIs',
+        fechaEmision: '2026-10-21T10:00:00Z',
+        estado: 'revocado',
+        codigoAutenticidad: 'VER-002',
+        urlVerificacion: 'https://academix.usac.edu.gt/verificar/VER-002',
+      },
+    ];
+    fetchMock.mockResolvedValueOnce(respuesta(200, { items: rawItems }));
+
+    const r = await academixApi.listarCertificados();
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.data.items).toHaveLength(2);
+      expect(r.data.items[0]).toMatchObject({
+        certificadoId: 'cert-1',
+        eventoId: 'evt-1',
+        eventoNombre: 'Taller de Kubernetes',
+        eventoTitulo: 'Taller de Kubernetes',
+        fechaEmision: '2026-10-20T15:00:00Z',
+        codigoVerificacion: 'VER-001',
+        codigoAutenticidad: 'VER-001',
+        urlVerificacion: 'https://academix.usac.edu.gt/verificar/VER-001',
+        estado: 'valido',
+      });
+      expect(r.data.items[1]).toMatchObject({
+        certificadoId: 'cert-2',
+        eventoNombre: 'Seguridad en APIs',
+        eventoTitulo: 'Seguridad en APIs',
+        fechaEmision: '2026-10-21T10:00:00Z',
+        codigoVerificacion: 'VER-002',
+        codigoAutenticidad: 'VER-002',
+        urlVerificacion: 'https://academix.usac.edu.gt/verificar/VER-002',
+        estado: 'revocado',
+      });
+    }
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/api\/academix\/certificados$/);
+    expect(init.credentials).toBe('include');
+
+    fetchMock.mockResolvedValueOnce(respuesta(200, { items: [] }));
+    expect(await academixApi.obtenerMisCertificados()).toEqual({ ok: true, data: { items: [] } });
+  });
+
+  it('listarCertificados maneja 422 (sin_carne), 503 con Retry-After y cuerpos 2xx invalidos', async () => {
+    fetchMock.mockResolvedValueOnce(
+      respuesta(422, { success: false, code: 'CARNET_REQUERIDO', message: 'Debes registrar tu carné.' })
+    );
+    const sinCarne = await academixApi.listarCertificados();
+    expect(sinCarne).toEqual({
+      ok: false,
+      error: { kind: 'sin_carne', status: 422, message: 'Debes registrar tu carné.' },
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      respuesta(503, { success: false, message: 'Academix no disponible' }, { 'Retry-After': '15' })
+    );
+    const noDisp = await academixApi.listarCertificados();
+    expect(noDisp).toEqual({
+      ok: false,
+      error: {
+        kind: 'no_disponible',
+        status: 503,
+        message: 'Academix no disponible',
+        retryAfterSegundos: 15,
+      },
+    });
+
+    const cuerposInvalidos: unknown[] = [
+      null,
+      {},
+      { items: 'no-es-array' },
+      { items: [null] },
+      { items: [{ certificadoId: '', estado: 'valido', eventoNombre: 'X', codigoVerificacion: 'C' }] },
+      { items: [{ certificadoId: 'c1', estado: 'desconocido', eventoNombre: 'X', codigoVerificacion: 'C' }] },
+      { items: [{ certificadoId: 'c1', estado: 'valido', eventoNombre: '', codigoVerificacion: 'C' }] },
+    ];
+    for (const cuerpo of cuerposInvalidos) {
+      fetchMock.mockResolvedValueOnce(respuesta(200, cuerpo));
+      const inv = await academixApi.listarCertificados();
+      expect(inv.ok).toBe(false);
+      if (!inv.ok) expect(inv.error.kind).toBe('error');
+    }
+  });
+
+  it('descargarCertificadoPdf descarga Blob PDF y extrae filename de Content-Disposition o usa fallback', async () => {
+    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]);
+    fetchMock.mockResolvedValueOnce(
+      new Response(pdfBytes, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': 'attachment; filename="diploma-k8s-2026.pdf"',
+        },
+      })
+    );
+
+    const r1 = await academixApi.descargarCertificadoPdf('cert-99');
+    expect(r1.ok).toBe(true);
+    if (r1.ok) {
+      expect(r1.filename).toBe('diploma-k8s-2026.pdf');
+      expect(r1.blob).toBeInstanceOf(Blob);
+      expect(r1.blob.size).toBe(pdfBytes.byteLength);
+      expect(r1.data.filename).toBe('diploma-k8s-2026.pdf');
+    }
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/api\/academix\/certificados\/cert-99\/pdf$/);
+    expect(init.credentials).toBe('include');
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(pdfBytes, {
+        status: 200,
+        headers: { 'Content-Type': 'application/pdf' },
+      })
+    );
+    const r2 = await academixApi.descargarCertificadoPdf('cert-fallback');
+    expect(r2.ok).toBe(true);
+    if (r2.ok) {
+      expect(r2.filename).toBe('certificado-cert-fallback.pdf');
+    }
+  });
+
+  it('descargarCertificadoPdf normaliza errores 404, 403, 503 y fallo de red', async () => {
+    fetchMock.mockResolvedValueOnce(respuesta(404, { success: false, message: 'Certificado no encontrado.' }));
+    const r404 = await academixApi.descargarCertificadoPdf('cert-404');
+    expect(r404).toEqual({
+      ok: false,
+      error: { kind: 'no_encontrada', status: 404, message: 'Certificado no encontrado.' },
+    });
+
+    fetchMock.mockResolvedValueOnce(respuesta(403, { success: false, message: 'Acceso denegado.' }));
+    const r403 = await academixApi.descargarCertificadoPdf('cert-403');
+    expect(r403).toEqual({
+      ok: false,
+      error: { kind: 'error', status: 403, message: 'Acceso denegado.' },
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      respuesta(503, { success: false, message: 'No disponible' }, { 'Retry-After': '10' })
+    );
+    const r503 = await academixApi.descargarCertificadoPdf('cert-503');
+    expect(r503).toEqual({
+      ok: false,
+      error: { kind: 'no_disponible', status: 503, message: 'No disponible', retryAfterSegundos: 10 },
+    });
+
+    fetchMock.mockRejectedValueOnce(new TypeError('Network error'));
+    const rNet = await academixApi.descargarCertificadoPdf('cert-net');
+    expect(rNet.ok).toBe(false);
+    if (!rNet.ok) expect(rNet.error.kind).toBe('error');
+  });
 });
