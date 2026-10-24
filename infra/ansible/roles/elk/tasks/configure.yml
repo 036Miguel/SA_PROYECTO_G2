@@ -43,7 +43,7 @@
     body:
       cluster: [monitor]
       indices:
-        - names: ["yousac-logs-*", "academix-logs-*", "audit-*"]
+        - names: ["yousac-logs-*", "academix-logs-*", "unknown-logs-*", "audit-*"]
           privileges: [create_index, create, index, write, view_index_metadata]
     status_code: 200
   changed_when: false
@@ -106,6 +106,22 @@
         settings:
           index.number_of_replicas: 0
           index.lifecycle.name: "{{ item.policy }}"
+        # Mapeo minimo para el dashboard: strings como keyword (terms/filtros),
+        # IP y duracion con tipo propio, message como texto.
+        mappings:
+          dynamic_templates:
+            - strings_como_keyword:
+                match_mapping_type: string
+                mapping:
+                  type: keyword
+                  ignore_above: 1024
+          properties:
+            "@timestamp": { type: date }
+            message: { type: text }
+            duration_ms: { type: double, ignore_malformed: true }
+            source:
+              properties:
+                ip: { type: ip, ignore_malformed: true }
     status_code: 200
   loop:
     - { name: logs-7d, pattern: "*-logs-*", policy: logs-7d }

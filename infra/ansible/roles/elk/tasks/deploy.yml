@@ -14,7 +14,7 @@
     mode: "0644"
   notify: Reiniciar stack ELK
 
-- name: Pipeline minimo de Logstash (T18 lo reemplaza)
+- name: Pipeline de Logstash
   ansible.builtin.template:
     src: main.conf.j2
     dest: "{{ elk_dir }}/pipeline/main.conf"

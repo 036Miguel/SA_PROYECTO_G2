@@ -37,3 +37,6 @@ elk_docker_apt_arch: amd64
 # Retencion (dias)
 elk_logs_retention_days: 7
 elk_audit_retention_days: 30
+
+# Objetos guardados de Kibana (data views, busquedas, Lens, dashboard).
+elk_kibana_objects_src: "{{ playbook_dir }}/../../observability/kibana/saved-objects.ndjson"

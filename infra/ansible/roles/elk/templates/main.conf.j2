@@ -1,7 +1,7 @@
 # Gestionado por Ansible (rol elk).
-# PLACEHOLDER MINIMO: T18 reemplaza este archivo con el pipeline completo
-# (filtros, normalizacion de campos, enrutamiento a yousac-/academix-/audit-).
 # Ruta en la VM: {{ elk_dir }}/pipeline/main.conf (montada en /usr/share/logstash/pipeline).
+# Filebeat entrega los campos ANIDADOS ([log][level], [service][system]...), por eso
+# toda referencia usa la sintaxis [a][b] y nunca claves con punto.
 input {
   beats {
     port => 5044
@@ -11,14 +11,76 @@ input {
   }
 }
 
+filter {
+  # Inofensivo tras la decodificacion de Filebeat; cubre lineas JSON que llegaron como texto.
+  json {
+    source => "message"
+    skip_on_invalid_json => true
+  }
+
+  # Severidad: siempre INFO/WARN/ERROR (+DEBUG) para que el filtro del dashboard sea exacto.
+  if ![log][level] {
+    mutate { add_field => { "[log][level]" => "INFO" } }
+  }
+  mutate { uppercase => ["[log][level]"] }
+  if [log][level] == "WARNING" {
+    mutate { replace => { "[log][level]" => "WARN" } }
+  } else if [log][level] in ["CRITICAL", "FATAL"] {
+    mutate { replace => { "[log][level]" => "ERROR" } }
+  }
+
+  # Sin sistema, el nombre del indice quedaria con un sprintf sin resolver.
+  if ![service][system] {
+    mutate { add_field => { "[service][system]" => "unknown" } }
+  }
+
+  # Auditoria: autenticacion, autorizacion y transacciones auditadas.
+  if [event][category] in ["audit", "authentication", "authorization"] {
+    mutate { add_tag => ["audit"] }
+  }
+
+  # Datos sensibles: nunca llegan a Elasticsearch.
+  mutate {
+    remove_field => [
+      "password", "token", "authorization", "cookie", "codigoValidacion",
+      "x-staff-key", "idempotency-key",
+      "[http][request][headers][password]",
+      "[http][request][headers][token]",
+      "[http][request][headers][authorization]",
+      "[http][request][headers][cookie]",
+      "[http][request][headers][codigoValidacion]",
+      "[http][request][headers][x-staff-key]",
+      "[http][request][headers][idempotency-key]"
+    ]
+  }
+
+  # Ruido de Beats que no aporta en Kibana (se conserva [kubernetes]).
+  mutate {
+    remove_field => ["[agent]", "[ecs]", "[input]", "[log][offset]", "[log][file]"]
+  }
+}
+
 output {
+  if "audit" in [tags] {
+    elasticsearch {
+      hosts => ["https://elasticsearch:9200"]
+      user => "logstash_writer"
+      password => "${LOGSTASH_WRITER_PASSWORD}"
+      ssl_enabled => true
+      ssl_certificate_authorities => ["/usr/share/logstash/certs/ca.crt"]
+      # El ILM y las plantillas los define Ansible (rol elk), no Logstash.
+      manage_template => false
+      ilm_enabled => false
+      index => "audit-%{+YYYY.MM.dd}"
+    }
+  }
+
   elasticsearch {
     hosts => ["https://elasticsearch:9200"]
     user => "logstash_writer"
     password => "${LOGSTASH_WRITER_PASSWORD}"
     ssl_enabled => true
     ssl_certificate_authorities => ["/usr/share/logstash/certs/ca.crt"]
-    # El ILM y las plantillas los define Ansible (rol elk), no Logstash.
     manage_template => false
     ilm_enabled => false
     index => "%{[service][system]}-logs-%{+YYYY.MM.dd}"

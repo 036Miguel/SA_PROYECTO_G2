@@ -28,3 +28,6 @@
 
 - name: Configurar Elasticsearch (usuarios, ILM, plantillas)
   ansible.builtin.import_tasks: configure.yml
+
+- name: Importar data views y dashboard de Kibana
+  ansible.builtin.import_tasks: kibana.yml

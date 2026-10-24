@@ -1,0 +1,68 @@
+---
+# Importa los objetos guardados de Kibana (idempotente: overwrite por ID fijo).
+- name: Directorio de objetos de Kibana
+  ansible.builtin.file:
+    path: "{{ elk_dir }}/kibana"
+    state: directory
+    mode: "0755"
+
+- name: Copiar saved-objects.ndjson a la VM
+  ansible.builtin.copy:
+    src: "{{ elk_kibana_objects_src }}"
+    dest: "{{ elk_dir }}/kibana/saved-objects.ndjson"
+    mode: "0644"
+
+- name: Esperar a que Kibana este disponible
+  ansible.builtin.uri:
+    url: http://127.0.0.1:5601/api/status
+    method: GET
+    url_username: elastic
+    url_password: "{{ elastic_password }}"
+    force_basic_auth: true
+    return_content: true
+    status_code: 200
+  register: elk_kibana_status
+  until: >-
+    elk_kibana_status.status == 200 and
+    (elk_kibana_status.json.status.overall.level | default('')) == 'available'
+  retries: 40
+  delay: 10
+  changed_when: false
+  no_log: true
+
+- name: Importar data views, busquedas y dashboard
+  ansible.builtin.uri:
+    url: http://127.0.0.1:5601/api/saved_objects/_import?overwrite=true
+    method: POST
+    url_username: elastic
+    url_password: "{{ elastic_password }}"
+    force_basic_auth: true
+    headers:
+      kbn-xsrf: "true"
+    body_format: form-multipart
+    body:
+      file:
+        filename: "{{ elk_dir }}/kibana/saved-objects.ndjson"
+        mimetype: application/x-ndjson
+    return_content: true
+    status_code: [200, 400, 401, 403, 500]
+  register: elk_kibana_import
+  changed_when: elk_kibana_import.status == 200 and (elk_kibana_import.json.success | default(false))
+  failed_when: false
+  no_log: true
+
+# Solo ids y tipos de error: sin credenciales ni cuerpo de la peticion.
+- name: Resumen de la importacion
+  ansible.builtin.debug:
+    msg:
+      - "HTTP {{ elk_kibana_import.status }}, importados: {{ elk_kibana_import.json.successCount | default(0) }}"
+      - "Errores: {{ elk_kibana_import.json.errors | default([]) | map(attribute='id') | list }}"
+      - "Tipos: {{ elk_kibana_import.json.errors | default([]) | map(attribute='error.type', default='?') | list }}"
+
+- name: Fallar si la importacion no fue exitosa
+  ansible.builtin.assert:
+    that:
+      - elk_kibana_import.status == 200
+      - elk_kibana_import.json.success | default(false)
+    fail_msg: "La importacion de Kibana fallo (ver resumen anterior)."
+    quiet: true
