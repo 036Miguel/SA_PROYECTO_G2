@@ -1,0 +1,286 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1720 1010" width="1720" height="1010" font-family="Segoe UI, Roboto, Arial, sans-serif">
+<title>Diagrama de flujo del pipeline CI/CD - YoUSAC y Academix Pass</title>
+<defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+<marker id="arrp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker>
+<marker id="arra" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+<marker id="arrb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0f766e"/></marker>
+</defs>
+<rect width="1720" height="1010" fill="#ffffff"/>
+<text x="20" y="28" font-size="20" font-weight="bold" fill="#0f172a" text-anchor="start">Pipeline CI/CD · YoUSAC y Academix Pass &amp; CertiHub</text>
+<text x="20" y="46" font-size="11.5" font-weight="normal" fill="#475569" text-anchor="start">Tests → cobertura (≥ 75 %) → build → push al registry → deploy → smoke tests → telemetría · dos repositorios y dos pipelines independientes</text>
+<rect x="15" y="62" width="1690" height="425" rx="12" fill="#f8fbff" stroke="#2563eb" stroke-width="1.8"/>
+<text x="30" y="84" font-size="14" font-weight="bold" fill="#2563eb" text-anchor="start">YoUSAC · repo SA_PROYECTO_G2 · destino: GKE Autopilot</text>
+<rect x="30" y="102" width="150" height="78" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.7"/>
+<text x="105.0" y="122" font-size="12" font-weight="bold" fill="#2563eb" text-anchor="middle">Pull Request</text>
+<line x1="40" y1="130" x2="170" y2="130" stroke="#2563eb" stroke-opacity="0.35"/>
+<text x="40" y="146" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">a main / develop</text>
+<text x="40" y="160.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">ejecuta solo CI:</text>
+<text x="40" y="175.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">tests (+ cobertura)</text>
+<rect x="30" y="194" width="150" height="108" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.7"/>
+<text x="105.0" y="214" font-size="12" font-weight="bold" fill="#2563eb" text-anchor="middle">Tag vX.Y.Z</text>
+<line x1="40" y1="222" x2="170" y2="222" stroke="#2563eb" stroke-opacity="0.35"/>
+<text x="40" y="238" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">push sobre un commit</text>
+<text x="40" y="252.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">de main</text>
+<text x="40" y="267.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">dispara CI + CD</text>
+<text x="40" y="281.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">completo</text>
+<rect x="205" y="102" width="190" height="200" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.7"/>
+<text x="300.0" y="122" font-size="12" font-weight="bold" fill="#2563eb" text-anchor="middle">1 · Tests unitarios</text>
+<line x1="215" y1="130" x2="385" y2="130" stroke="#2563eb" stroke-opacity="0.35"/>
+<text x="215" y="146" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">5 jobs en paralelo:</text>
+<text x="215" y="160.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">• catalog-service · vitest</text>
+<text x="215" y="175.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">• identity-service · vitest</text>
+<text x="215" y="189.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">• federation-service · vitest</text>
+<text x="215" y="204.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">• playback-service · go test</text>
+<text x="215" y="218.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">• analytics-service · pytest</text>
+<text x="215" y="233.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start"></text>
+<text x="215" y="247.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Falla un test → no hay build</text>
+<rect x="420" y="102" width="160" height="200" rx="8" fill="#fff7ed" stroke="#d97706" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="500.0" y="122" font-size="12" font-weight="bold" fill="#d97706" text-anchor="middle">2 · Cobertura ≥ 75 %</text>
+<line x1="430" y1="130" x2="570" y2="130" stroke="#d97706" stroke-opacity="0.35"/>
+<text x="430" y="146" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">vitest --coverage</text>
+<text x="430" y="160.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">go test -cover</text>
+<text x="430" y="175.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">pytest --cov</text>
+<text x="430" y="189.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">  --cov-fail-under=75</text>
+<text x="430" y="204.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start"></text>
+<text x="430" y="218.5" font-size="10" font-weight="bold" fill="#0f172a" text-anchor="start">Bloquea el PR y el tag</text>
+<text x="430" y="233.0" font-size="10" font-weight="bold" fill="#0f172a" text-anchor="start">si baja de 75 %</text>
+<text x="430" y="247.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Reporte como artefacto</text>
+<rect x="605" y="102" width="140" height="200" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.7"/>
+<text x="675.0" y="122" font-size="12" font-weight="bold" fill="#2563eb" text-anchor="middle">3 · Verificar tag</text>
+<line x1="615" y1="130" x2="735" y2="130" stroke="#2563eb" stroke-opacity="0.35"/>
+<text x="615" y="146" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">git merge-base</text>
+<text x="615" y="160.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">--is-ancestor</text>
+<text x="615" y="175.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start"></text>
+<text x="615" y="189.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">El commit del tag</text>
+<text x="615" y="204.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">debe estar en main;</text>
+<text x="615" y="218.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">si no, el pipeline</text>
+<text x="615" y="233.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">falla (solo tags)</text>
+<rect x="770" y="102" width="160" height="200" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.7"/>
+<text x="850.0" y="122" font-size="12" font-weight="bold" fill="#2563eb" text-anchor="middle">4 · Build &amp; Push</text>
+<line x1="780" y1="130" x2="920" y2="130" stroke="#2563eb" stroke-opacity="0.35"/>
+<text x="780" y="146" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">docker buildx</text>
+<text x="780" y="160.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">7 imágenes (matriz):</text>
+<text x="780" y="175.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">frontend, api-gateway,</text>
+<text x="780" y="189.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">identity, catalog,</text>
+<text x="780" y="204.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">playback, analytics,</text>
+<text x="780" y="218.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">federation</text>
+<text x="780" y="233.0" font-size="10" font-weight="bold" fill="#0f172a" text-anchor="start">push a GHCR:</text>
+<text x="780" y="247.5" font-size="10" font-weight="bold" fill="#0f172a" text-anchor="start">:vX.Y.Z y :latest</text>
+<rect x="955" y="102" width="160" height="200" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.7"/>
+<text x="1035.0" y="122" font-size="12" font-weight="bold" fill="#2563eb" text-anchor="middle">5 · Provision</text>
+<line x1="965" y1="130" x2="1105" y2="130" stroke="#2563eb" stroke-opacity="0.35"/>
+<text x="965" y="146" font-size="10" font-weight="bold" fill="#0f172a" text-anchor="start">Terraform</text>
+<text x="965" y="160.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">estado en bucket GCS</text>
+<text x="965" y="175.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">VPC · subredes · NAT</text>
+<text x="965" y="189.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">firewall · IP estática</text>
+<text x="965" y="204.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">clúster GKE Autopilot</text>
+<text x="965" y="218.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">idempotente</text>
+<rect x="1140" y="102" width="170" height="200" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.7"/>
+<text x="1225.0" y="122" font-size="12" font-weight="bold" fill="#2563eb" text-anchor="middle">6 · Deploy (Ansible)</text>
+<line x1="1150" y1="130" x2="1300" y2="130" stroke="#2563eb" stroke-opacity="0.35"/>
+<text x="1150" y="146" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">get-gke-credentials</text>
+<text x="1150" y="160.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Secrets (GitHub Secrets)</text>
+<text x="1150" y="175.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">ConfigMap · Deployments ×2</text>
+<text x="1150" y="189.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Services ClusterIP</text>
+<text x="1150" y="204.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Redis (PVC)</text>
+<text x="1150" y="218.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Ingress + ManagedCert.</text>
+<text x="1150" y="233.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">espera el rollout</text>
+<rect x="1335" y="102" width="150" height="200" rx="8" fill="#fff7ed" stroke="#d97706" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="1410.0" y="122" font-size="12" font-weight="bold" fill="#d97706" text-anchor="middle">7 · Smoke tests</text>
+<line x1="1345" y1="130" x2="1475" y2="130" stroke="#d97706" stroke-opacity="0.35"/>
+<text x="1345" y="146" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">GET / → 200 (HTTPS)</text>
+<text x="1345" y="160.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">GET /api/federation/</text>
+<text x="1345" y="175.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">  v1/info → 200</text>
+<text x="1345" y="189.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">login de usuario</text>
+<text x="1345" y="204.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">  de prueba</text>
+<text x="1345" y="218.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start"></text>
+<text x="1345" y="233.0" font-size="10" font-weight="bold" fill="#0f172a" text-anchor="start">Si falla:</text>
+<text x="1345" y="247.5" font-size="10" font-weight="bold" fill="#0f172a" text-anchor="start">kubectl rollout undo</text>
+<rect x="1510" y="102" width="180" height="200" rx="8" fill="#fff7ed" stroke="#d97706" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="1600.0" y="122" font-size="12" font-weight="bold" fill="#d97706" text-anchor="middle">8 · Telemetría</text>
+<line x1="1520" y1="130" x2="1680" y2="130" stroke="#d97706" stroke-opacity="0.35"/>
+<text x="1520" y="146" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Prometheus: métricas</text>
+<text x="1520" y="160.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">  de pods y nodos</text>
+<text x="1520" y="175.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Grafana: dashboards</text>
+<text x="1520" y="189.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">  del despliegue</text>
+<text x="1520" y="204.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">ELK: logs del rollout</text>
+<text x="1520" y="218.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Alertas: readiness,</text>
+<text x="1520" y="233.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">  reinicios, errores 5xx</text>
+<path d="M180 141 H193 V182 H205" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<path d="M180 248 H193 V222 H205" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<path d="M395 202 H420" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<path d="M580 202 H605" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<path d="M745 202 H770" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<path d="M930 202 H955" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<path d="M1115 202 H1140" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<path d="M1310 202 H1335" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<path d="M1485 202 H1510" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<text x="592" y="96" font-size="9.5" font-weight="bold" fill="#2563eb" text-anchor="middle">solo tags</text>
+<rect x="420" y="334" width="160" height="56" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="500.0" y="352" font-size="11.5" font-weight="bold" fill="#0f172a" text-anchor="middle">PR: check requerido</text>
+<text x="500.0" y="367" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">verde → se puede hacer merge</text>
+<text x="500.0" y="380" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">(el flujo del PR termina aquí)</text>
+<path d="M500 302 V334" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<rect x="770" y="334" width="160" height="56" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="850.0" y="352" font-size="11.5" font-weight="bold" fill="#0f172a" text-anchor="middle">GHCR · registry</text>
+<text x="850.0" y="367" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">ghcr.io/036miguel/*</text>
+<text x="850.0" y="380" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">tags :vX.Y.Z y :latest</text>
+<path d="M850 302 V334" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<rect x="955" y="334" width="160" height="56" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="1035.0" y="352" font-size="11.5" font-weight="bold" fill="#0f172a" text-anchor="middle">Bucket GCS · tfstate</text>
+<text x="1035.0" y="367" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">prefijo propio yousac-gke</text>
+<text x="1035.0" y="380" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">bloqueo de estado</text>
+<path d="M1035 302 V334" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<rect x="1140" y="334" width="170" height="56" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="1225.0" y="352" font-size="11.5" font-weight="bold" fill="#0f172a" text-anchor="middle">GKE · namespace yousac</text>
+<text x="1225.0" y="367" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">pods hacen pull de GHCR</text>
+<text x="1225.0" y="380" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">(imagePullSecret)</text>
+<path d="M1225 302 V334" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<path d="M850 390 V410 H1225 V392" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arra)" stroke-linejoin="round"/>
+<text x="1040" y="406" font-size="9.5" font-weight="bold" fill="#2563eb" text-anchor="middle">pull de imágenes</text>
+<rect x="1335" y="334" width="150" height="56" rx="6" fill="#fff7ed" stroke="#d97706" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="1410.0" y="352" font-size="11.5" font-weight="bold" fill="#0f172a" text-anchor="middle">Resultado</text>
+<text x="1410.0" y="367" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">verde → release OK</text>
+<text x="1410.0" y="380" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">rojo → rollback</text>
+<path d="M1410 302 V334" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrp)" stroke-linejoin="round"/>
+<rect x="1510" y="334" width="180" height="56" rx="6" fill="#fff7ed" stroke="#d97706" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="1600.0" y="352" font-size="11.5" font-weight="bold" fill="#0f172a" text-anchor="middle">Prometheus · Grafana · ELK</text>
+<text x="1600.0" y="367" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">por implementar en YoUSAC</text>
+<path d="M1600 302 V334" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrp)" stroke-linejoin="round"/>
+<text x="30" y="472" font-size="10" font-weight="normal" fill="#475569" text-anchor="start" font-style="italic">Secretos: GitHub Secrets (GCP_SA_KEY, DB_*, JWT_SECRET, GHCR_PULL_TOKEN, FEDERATION_*) · concurrency: un despliegue por tag · el PR solo corre CI</text>
+<rect x="15" y="505" width="1690" height="425" rx="12" fill="#f7fffd" stroke="#0f766e" stroke-width="1.8"/>
+<text x="30" y="527" font-size="14" font-weight="bold" fill="#0f766e" text-anchor="start">Academix Pass &amp; CertiHub · repo SA_PRACTICA_202101927 · destino: 2 VMs (Dev Compose y Prod K3s)</text>
+<rect x="30" y="545" width="150" height="200" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.7"/>
+<text x="105.0" y="565" font-size="12" font-weight="bold" fill="#0f766e" text-anchor="middle">Tag vX.Y.Z</text>
+<line x1="40" y1="573" x2="170" y2="573" stroke="#0f766e" stroke-opacity="0.35"/>
+<text x="40" y="589" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">push de tag</text>
+<text x="40" y="603.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">(patrón vN.N.N)</text>
+<text x="40" y="618.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start"></text>
+<text x="40" y="632.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">dispara todo el</text>
+<text x="40" y="647.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">pipeline: tests,</text>
+<text x="40" y="661.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">publish, provision</text>
+<text x="40" y="676.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">y deploy</text>
+<rect x="205" y="545" width="190" height="200" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.7"/>
+<text x="300.0" y="565" font-size="12" font-weight="bold" fill="#0f766e" text-anchor="middle">1 · Tests unitarios</text>
+<line x1="215" y1="573" x2="385" y2="573" stroke="#0f766e" stroke-opacity="0.35"/>
+<text x="215" y="589" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Matriz de 3 jobs:</text>
+<text x="215" y="603.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">• catalog</text>
+<text x="215" y="618.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">• reservations</text>
+<text x="215" y="632.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">• worker</text>
+<text x="215" y="647.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start"></text>
+<text x="215" y="661.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">npm ci → tsc (build)</text>
+<text x="215" y="676.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">→ npm test</text>
+<rect x="420" y="545" width="160" height="200" rx="8" fill="#fff7ed" stroke="#d97706" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="500.0" y="565" font-size="12" font-weight="bold" fill="#d97706" text-anchor="middle">2 · Cobertura ≥ 75 %</text>
+<line x1="430" y1="573" x2="570" y2="573" stroke="#d97706" stroke-opacity="0.35"/>
+<text x="430" y="589" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">jest / vitest</text>
+<text x="430" y="603.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">  --coverage</text>
+<text x="430" y="618.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">umbral global 75 %</text>
+<text x="430" y="632.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start"></text>
+<text x="430" y="647.0" font-size="10" font-weight="bold" fill="#0f172a" text-anchor="start">Bloquea la publicación</text>
+<text x="430" y="661.5" font-size="10" font-weight="bold" fill="#0f172a" text-anchor="start">si baja de 75 %</text>
+<text x="430" y="676.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Reporte como artefacto</text>
+<rect x="605" y="545" width="325" height="200" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.7"/>
+<text x="767.5" y="565" font-size="12" font-weight="bold" fill="#0f766e" text-anchor="middle">3 · Publish (Verificar tag + Build &amp; Push)</text>
+<line x1="615" y1="573" x2="920" y2="573" stroke="#0f766e" stroke-opacity="0.35"/>
+<text x="615" y="589" font-size="10" font-weight="bold" fill="#0f172a" text-anchor="start">Verificar que el tag está en main</text>
+<text x="615" y="603.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">docker buildx · 3 imágenes (matriz):</text>
+<text x="615" y="618.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">  academix-catalog, academix-reservations,</text>
+<text x="615" y="632.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">  academix-worker</text>
+<text x="615" y="647.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">login en GHCR con GITHUB_TOKEN</text>
+<text x="615" y="661.5" font-size="10" font-weight="bold" fill="#0f172a" text-anchor="start">push :versión (sin la «v»)</text>
+<text x="615" y="676.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">etiquetas OCI: source y version</text>
+<rect x="955" y="545" width="160" height="200" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.7"/>
+<text x="1035.0" y="565" font-size="12" font-weight="bold" fill="#0f766e" text-anchor="middle">4 · Provision</text>
+<line x1="965" y1="573" x2="1105" y2="573" stroke="#0f766e" stroke-opacity="0.35"/>
+<text x="965" y="589" font-size="10" font-weight="bold" fill="#0f172a" text-anchor="start">Terraform</text>
+<text x="965" y="603.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">VPC · subred · firewall</text>
+<text x="965" y="618.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">IPs fijas · 2 VMs</text>
+<text x="965" y="632.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">estado en bucket GCS</text>
+<text x="965" y="647.0" font-size="10" font-weight="bold" fill="#0f172a" text-anchor="start">Ansible</text>
+<text x="965" y="661.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">base · Docker · K3s</text>
+<text x="965" y="676.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">espera SSH</text>
+<rect x="1140" y="545" width="170" height="200" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.7"/>
+<text x="1225" y="565" font-size="12" font-weight="bold" fill="#0f766e" text-anchor="middle">5 · Deploy</text>
+<line x1="1150" y1="573" x2="1300" y2="573" stroke="#0f766e" stroke-opacity="0.35"/>
+<rect x="1150" y="581" width="150" height="74" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.5"/>
+<text x="1225.0" y="599" font-size="11.5" font-weight="bold" fill="#0f172a" text-anchor="middle">DEV · Compose</text>
+<text x="1225.0" y="614" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">docker compose pull</text>
+<text x="1225.0" y="627" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">up -d (sin build)</text>
+<text x="1225.0" y="640" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">carga datos semilla</text>
+<rect x="1150" y="663" width="150" height="74" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.5"/>
+<text x="1225.0" y="681" font-size="11.5" font-weight="bold" fill="#0f172a" text-anchor="middle">PROD · K3s</text>
+<text x="1225.0" y="696" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">cert-manager + Secrets</text>
+<text x="1225.0" y="709" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">manifiestos + rollout</text>
+<text x="1225.0" y="722" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">TLS Let's Encrypt</text>
+<rect x="1335" y="545" width="150" height="200" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.7"/>
+<text x="1410.0" y="565" font-size="12" font-weight="bold" fill="#0f766e" text-anchor="middle">6 · Smoke tests</text>
+<line x1="1345" y1="573" x2="1475" y2="573" stroke="#0f766e" stroke-opacity="0.35"/>
+<text x="1345" y="589" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">DEV: curl a</text>
+<text x="1345" y="603.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">  /api/catalog/eventos</text>
+<text x="1345" y="618.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">  (con reintentos)</text>
+<text x="1345" y="632.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">PROD: espera Certificate</text>
+<text x="1345" y="647.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">  Ready y curl HTTPS</text>
+<text x="1345" y="661.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start"></text>
+<text x="1345" y="676.0" font-size="10" font-weight="bold" fill="#0f172a" text-anchor="start">Falla el job si no</text>
+<text x="1345" y="690.5" font-size="10" font-weight="bold" fill="#0f172a" text-anchor="start">responde 200</text>
+<rect x="1510" y="545" width="180" height="200" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.7"/>
+<text x="1600.0" y="565" font-size="12" font-weight="bold" fill="#0f766e" text-anchor="middle">7 · Telemetría</text>
+<line x1="1520" y1="573" x2="1680" y2="573" stroke="#0f766e" stroke-opacity="0.35"/>
+<text x="1520" y="589" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">deploy-monitoring.sh</text>
+<text x="1520" y="603.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Prometheus (HelmChart)</text>
+<text x="1520" y="618.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Grafana + dashboards</text>
+<text x="1520" y="632.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">  de infra y negocio</text>
+<text x="1520" y="647.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">verifica targets «up»:</text>
+<text x="1520" y="661.5" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">  workers y RabbitMQ</text>
+<text x="1520" y="676.0" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">node-exporter en dev</text>
+<path d="M180 645 H205" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<path d="M395 645 H420" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<path d="M580 645 H605" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<path d="M930 645 H955" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<path d="M1115 645 H1140" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<path d="M1310 645 H1335" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<path d="M1485 645 H1510" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<rect x="605" y="777" width="325" height="56" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.5"/>
+<text x="767.5" y="795" font-size="11.5" font-weight="bold" fill="#0f172a" text-anchor="middle">GHCR · registry</text>
+<text x="767.5" y="810" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">ghcr.io/&lt;owner&gt;/academix-*:&lt;versión&gt;</text>
+<text x="767.5" y="823" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">pull por las VMs (login con token)</text>
+<path d="M767 745 V777" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<rect x="955" y="777" width="160" height="56" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.5"/>
+<text x="1035.0" y="795" font-size="11.5" font-weight="bold" fill="#0f172a" text-anchor="middle">Bucket GCS · tfstate</text>
+<text x="1035.0" y="810" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">prefijo practica-9</text>
+<text x="1035.0" y="823" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">bloqueo de estado</text>
+<path d="M1035 745 V777" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<rect x="1140" y="777" width="170" height="56" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.5"/>
+<text x="1225.0" y="795" font-size="11.5" font-weight="bold" fill="#0f172a" text-anchor="middle">vm-development y</text>
+<text x="1225.0" y="810" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">vm-production-k3s</text>
+<text x="1225.0" y="823" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">ns academix + monitoring</text>
+<path d="M1225 745 V777" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<path d="M767 833 V853 H1225 V835" fill="none" stroke="#0f766e" stroke-width="2" marker-end="url(#arrb)" stroke-linejoin="round"/>
+<text x="1000" y="849" font-size="9.5" font-weight="bold" fill="#0f766e" text-anchor="middle">pull de imágenes</text>
+<rect x="1335" y="777" width="150" height="56" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.5"/>
+<text x="1410.0" y="795" font-size="11.5" font-weight="bold" fill="#0f172a" text-anchor="middle">Resultado</text>
+<text x="1410.0" y="810" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">verde → entornos arriba</text>
+<text x="1410.0" y="823" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">rojo → job falla</text>
+<path d="M1410 745 V777" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<rect x="1510" y="777" width="180" height="56" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.5"/>
+<text x="1600.0" y="795" font-size="11.5" font-weight="bold" fill="#0f172a" text-anchor="middle">Resumen del job</text>
+<text x="1600.0" y="810" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">URLs de DEV y PROD</text>
+<text x="1600.0" y="823" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">(GITHUB_STEP_SUMMARY)</text>
+<path d="M1600 745 V777" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arr)" stroke-linejoin="round"/>
+<rect x="420" y="777" width="160" height="56" rx="6" fill="#fff7ed" stroke="#d97706" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="500.0" y="795" font-size="11.5" font-weight="bold" fill="#0f172a" text-anchor="middle">Publicación bloqueada</text>
+<text x="500.0" y="810" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="middle">si la cobertura &lt; 75 %</text>
+<path d="M500 745 V777" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrp)" stroke-linejoin="round"/>
+<text x="30" y="915" font-size="10" font-weight="normal" fill="#475569" text-anchor="start" font-style="italic">Secretos: GCP_SA_KEY, VM_SSH_KEY, TF_STATE_BUCKET, POSTGRES_*, RABBITMQ_*, LETSENCRYPT_EMAIL · concurrency: un despliegue a la vez</text>
+<rect x="15" y="942" width="1690" height="56" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="30" y="958" width="28" height="15" rx="3" fill="#ffffff" stroke="#2563eb" stroke-width="1.7"/>
+<text x="66" y="970" font-size="10.5" font-weight="normal" fill="#475569" text-anchor="start">Etapa existente (YoUSAC)</text>
+<rect x="250" y="958" width="28" height="15" rx="3" fill="#ffffff" stroke="#0f766e" stroke-width="1.7"/>
+<text x="286" y="970" font-size="10.5" font-weight="normal" fill="#475569" text-anchor="start">Etapa existente (Academix)</text>
+<rect x="480" y="958" width="28" height="15" rx="3" fill="#fff7ed" stroke="#d97706" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="516" y="970" font-size="10.5" font-weight="normal" fill="#475569" text-anchor="start">Por implementar</text>
+<text x="30" y="990" font-size="10.5" font-weight="normal" fill="#475569" text-anchor="start">Coverage (≥ 75 %) aún no existe en ninguno de los dos · Smoke tests y telemetría existen en Academix pero faltan en YoUSAC · cada repo tiene su propio estado de Terraform</text>
+<text x="700" y="970" font-size="10.5" font-weight="normal" fill="#475569" text-anchor="start">Flecha azul / verde = pull de imágenes desde GHCR hacia el entorno de despliegue</text>
+</svg>
