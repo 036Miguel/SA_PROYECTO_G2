@@ -6,6 +6,8 @@ import { GoogleTokenVerifier, GoogleProfile } from '../utils/googleTokenVerifier
 import { SessionService, IssuedTokens } from './sessionService';
 import { NotificacionService } from './notificacionService';
 import { IUsuarioRepository, UsuarioRow } from '../repositories/usuarioRepository';
+import { Writable } from 'stream';
+import { createLogger } from '../logging/logger';
 
 const DOMINIOS = ['ingenieria.usac.edu.gt', 'ing.usac.edu.gt'];
 
@@ -321,6 +323,255 @@ describe('AuthService', () => {
       expect(result.usuarioId).toBe(existente.usuario_id);
       // No se re-envia confirmacion de registro para una cuenta que ya existia.
       expect(confirmacionesEnviadas).toHaveLength(0);
+    });
+  });
+  describe('eventos de autenticacion (logs)', () => {
+    const META = { userAgent: 'vitest-agent', ipOrigen: '10.1.2.3' };
+
+    function capturarLogs() {
+      const lineas: Record<string, any>[] = [];
+      const destino = new Writable({
+        write(chunk, _enc, cb) {
+          for (const l of chunk.toString().split('\n').filter(Boolean)) lineas.push(JSON.parse(l));
+          cb();
+        },
+      });
+      return { lineas, logger: createLogger({ destination: destino }) };
+    }
+
+    function armar(google: GoogleTokenVerifier = crearGoogleVerifierFake(new Error('no usado')), sessionExtra: object = {}) {
+      const { lineas, logger } = capturarLogs();
+      const { fake } = crearSessionServiceFake();
+      Object.assign(fake, sessionExtra);
+      const { fake: notificacion } = crearNotificacionServiceFake();
+      const service = new AuthService(domainValidator, passwordService, usuarioRepository, fake, google, notificacion, logger);
+      return { service, lineas };
+    }
+
+    async function seedConPassword(correo: string, password: string, estado = 'ACTIVO') {
+      const hash = await passwordService.hash(password);
+      return usuarioRepository.seed({ correo_institucional: correo, hash_password: hash, estado_cuenta: estado });
+    }
+
+    function soloFallos(lineas: Record<string, any>[]) {
+      return lineas.filter((l) => l['event.action'] === 'login_failed');
+    }
+
+    it('dominio no institucional -> login_failed domain_rejected con correo normalizado', async () => {
+      const { service, lineas } = armar();
+      await service.login({ correo: '  Juan@Gmail.com ', password: 'x', meta: META, correlationId: 'c-9' });
+
+      const fallos = soloFallos(lineas);
+      expect(fallos).toHaveLength(1);
+      expect(fallos[0]).toMatchObject({
+        'log.level': 'WARN',
+        severity: 'WARNING',
+        'event.category': 'authentication',
+        'event.action': 'login_failed',
+        'event.outcome': 'failure',
+        'event.reason': 'domain_rejected',
+        'user.email': 'juan@gmail.com',
+        'source.ip': '10.1.2.3',
+        'user_agent.original': 'vitest-agent',
+        correlation_id: 'c-9',
+      });
+    });
+
+    it('usuario inexistente -> unknown_user sin user.id', async () => {
+      const { service, lineas } = armar();
+      await service.login({ correo: 'nadie@ingenieria.usac.edu.gt', password: 'x', meta: META });
+
+      const fallos = soloFallos(lineas);
+      expect(fallos).toHaveLength(1);
+      expect(fallos[0]['event.reason']).toBe('unknown_user');
+      expect(fallos[0]['user.email']).toBe('nadie@ingenieria.usac.edu.gt');
+      expect(fallos[0]['source.ip']).toBe('10.1.2.3');
+      expect(fallos[0]).not.toHaveProperty('user.id');
+    });
+
+    it('cuenta suspendida -> account_locked con user.id', async () => {
+      const u = await seedConPassword('susp@ingenieria.usac.edu.gt', 'clave123', 'SUSPENDIDO');
+      const { service, lineas } = armar();
+      await service.login({ correo: 'susp@ingenieria.usac.edu.gt', password: 'clave123', meta: META });
+
+      const fallos = soloFallos(lineas);
+      expect(fallos).toHaveLength(1);
+      expect(fallos[0]['event.reason']).toBe('account_locked');
+      expect(fallos[0]['user.id']).toBe(u.usuario_id);
+    });
+
+    it('cuenta solo Google intentando password -> oauth_only_account', async () => {
+      usuarioRepository.seed({ correo_institucional: 'oauth@ingenieria.usac.edu.gt', hash_password: null as unknown as string });
+      const { service, lineas } = armar();
+      await service.login({ correo: 'oauth@ingenieria.usac.edu.gt', password: 'x', meta: META });
+
+      const fallos = soloFallos(lineas);
+      expect(fallos).toHaveLength(1);
+      expect(fallos[0]['event.reason']).toBe('oauth_only_account');
+    });
+
+    it('password incorrecto -> invalid_password con user.id', async () => {
+      const u = await seedConPassword('juan@ingenieria.usac.edu.gt', 'claveCorrecta');
+      const { service, lineas } = armar();
+      await service.login({ correo: 'juan@ingenieria.usac.edu.gt', password: 'claveIncorrecta', meta: META });
+
+      const fallos = soloFallos(lineas);
+      expect(fallos).toHaveLength(1);
+      expect(fallos[0]['event.reason']).toBe('invalid_password');
+      expect(fallos[0]['user.id']).toBe(u.usuario_id);
+      expect(fallos[0]['event.outcome']).toBe('failure');
+    });
+
+    it('login exitoso -> un login_success INFO y ningun login_failed', async () => {
+      const u = await seedConPassword('juan@ingenieria.usac.edu.gt', 'claveCorrecta');
+      const { service, lineas } = armar();
+      const result = await service.login({
+        correo: 'juan@ingenieria.usac.edu.gt',
+        password: 'claveCorrecta',
+        meta: META,
+        correlationId: 'c-1',
+      });
+
+      expect(result.success).toBe(true);
+      const ok = lineas.filter((l) => l['event.action'] === 'login_success');
+      expect(ok).toHaveLength(1);
+      expect(ok[0]).toMatchObject({
+        'log.level': 'INFO',
+        'event.category': 'authentication',
+        'event.outcome': 'success',
+        'user.id': u.usuario_id,
+        'user.email': 'juan@ingenieria.usac.edu.gt',
+        'source.ip': '10.1.2.3',
+        correlation_id: 'c-1',
+      });
+      expect(soloFallos(lineas)).toHaveLength(0);
+    });
+
+    it('ninguna linea contiene password, hash ni tokens', async () => {
+      const u = await seedConPassword('juan@ingenieria.usac.edu.gt', 'claveSuperSecreta');
+      const { service, lineas } = armar();
+      await service.login({ correo: 'juan@ingenieria.usac.edu.gt', password: 'claveMala', meta: META });
+      await service.login({ correo: 'juan@ingenieria.usac.edu.gt', password: 'claveSuperSecreta', meta: META });
+
+      expect(lineas.length).toBeGreaterThan(0);
+      const texto = JSON.stringify(lineas);
+      for (const secreto of ['claveSuperSecreta', 'claveMala', u.hash_password, 'access.jwt', 'refresh-opaco']) {
+        expect(texto).not.toContain(secreto);
+      }
+    });
+
+    it('un logger que lanza excepciones no altera la respuesta del login', async () => {
+      await seedConPassword('juan@ingenieria.usac.edu.gt', 'claveCorrecta');
+      const roto = {
+        info: () => {
+          throw new Error('boom');
+        },
+        warn: () => {
+          throw new Error('boom');
+        },
+      } as any;
+      const { fake } = crearSessionServiceFake();
+      const { fake: notificacion } = crearNotificacionServiceFake();
+      const service = new AuthService(
+        domainValidator,
+        passwordService,
+        usuarioRepository,
+        fake,
+        crearGoogleVerifierFake(new Error('x')),
+        notificacion,
+        roto
+      );
+
+      const ok = await service.login({ correo: 'juan@ingenieria.usac.edu.gt', password: 'claveCorrecta' });
+      const mal = await service.login({ correo: 'juan@ingenieria.usac.edu.gt', password: 'otra' });
+      expect(ok.success).toBe(true);
+      expect(mal).toEqual({ success: false, message: 'Credenciales invalidas.' });
+    });
+
+    it('logout revoca la sesion y emite un logout con user.id', async () => {
+      const revocados: string[] = [];
+      const { service, lineas } = armar(undefined, {
+        revoke: async (t: string) => {
+          revocados.push(t);
+          return 42;
+        },
+      });
+
+      await service.logout('refresh-opaco', 'c-5');
+
+      expect(revocados).toEqual(['refresh-opaco']);
+      const l = lineas.filter((x) => x['event.action'] === 'logout');
+      expect(l).toHaveLength(1);
+      expect(l[0]).toMatchObject({ 'log.level': 'INFO', 'event.category': 'authentication', 'user.id': 42, correlation_id: 'c-5' });
+      expect(JSON.stringify(lineas)).not.toContain('refresh-opaco');
+    });
+
+    it('logout sin sesion activa no emite evento pero tampoco falla', async () => {
+      const { service, lineas } = armar(undefined, { revoke: async () => undefined });
+      await expect(service.logout('desconocido')).resolves.toBeUndefined();
+      expect(lineas.filter((x) => x['event.action'] === 'logout')).toHaveLength(0);
+    });
+
+    describe('OAuth', () => {
+      const perfil: GoogleProfile = {
+        email: 'juan@ingenieria.usac.edu.gt',
+        emailVerified: true,
+        nombre: 'Juan',
+        apellido: 'Pérez',
+        sub: 'sub-1',
+      };
+
+      it('token invalido -> oauth_invalid_token y la excepcion se propaga igual', async () => {
+        const { service, lineas } = armar(crearGoogleVerifierFake(new Error('token malo')));
+        await expect(service.loginWithGoogle('idtoken-secreto', META, 'c-2')).rejects.toThrow('token malo');
+
+        const fallos = soloFallos(lineas);
+        expect(fallos).toHaveLength(1);
+        expect(fallos[0]).toMatchObject({ 'event.reason': 'oauth_invalid_token', 'source.ip': '10.1.2.3', correlation_id: 'c-2' });
+        expect(JSON.stringify(lineas)).not.toContain('idtoken-secreto');
+      });
+
+      it('email no verificado -> oauth_email_unverified', async () => {
+        const { service, lineas } = armar(crearGoogleVerifierFake({ ...perfil, emailVerified: false }));
+        await service.loginWithGoogle('t', META);
+        const fallos = soloFallos(lineas);
+        expect(fallos).toHaveLength(1);
+        expect(fallos[0]['event.reason']).toBe('oauth_email_unverified');
+        expect(fallos[0]['user.email']).toBe('juan@ingenieria.usac.edu.gt');
+      });
+
+      it('dominio no institucional -> domain_rejected', async () => {
+        const { service, lineas } = armar(crearGoogleVerifierFake({ ...perfil, email: 'Juan@gmail.com' }));
+        await service.loginWithGoogle('t', META);
+        const fallos = soloFallos(lineas);
+        expect(fallos).toHaveLength(1);
+        expect(fallos[0]['event.reason']).toBe('domain_rejected');
+        expect(fallos[0]['user.email']).toBe('juan@gmail.com');
+      });
+
+      it('cuenta suspendida -> account_locked con user.id', async () => {
+        const u = usuarioRepository.seed({ correo_institucional: perfil.email, estado_cuenta: 'SUSPENDIDO' });
+        const { service, lineas } = armar(crearGoogleVerifierFake(perfil));
+        await service.loginWithGoogle('t', META);
+        const fallos = soloFallos(lineas);
+        expect(fallos).toHaveLength(1);
+        expect(fallos[0]['event.reason']).toBe('account_locked');
+        expect(fallos[0]['user.id']).toBe(u.usuario_id);
+      });
+
+      it('exito -> login_success con metodo google', async () => {
+        const { service, lineas } = armar(crearGoogleVerifierFake(perfil));
+        const result = await service.loginWithGoogle('t', META);
+        expect(result.success).toBe(true);
+        const ok = lineas.filter((l) => l['event.action'] === 'login_success');
+        expect(ok).toHaveLength(1);
+        expect(ok[0]).toMatchObject({
+          'user.id': result.usuarioId,
+          'user.email': perfil.email,
+          'source.ip': '10.1.2.3',
+          'event.method': 'google',
+        });
+      });
     });
   });
 });

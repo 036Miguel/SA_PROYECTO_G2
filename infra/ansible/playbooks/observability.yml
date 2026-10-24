@@ -1,0 +1,21 @@
+---
+# Despliega el stack ELK en obs-vm y Filebeat en las VMs que deben enviar logs.
+#
+#   ansible-galaxy collection install -r requirements.yml
+#   export ELASTIC_PASSWORD=... KIBANA_SYSTEM_PASSWORD=... LOGSTASH_WRITER_PASSWORD=...
+#   ansible-playbook -i inventory/observability.ini playbooks/observability.yml
+#
+# El CA que genera el rol elk se descarga a infra/ansible/.artifacts/ (debe
+# estar ignorado por git) y el rol filebeat lo distribuye. Por eso el play de
+# elk va primero.
+- name: Desplegar ELK en obs-vm
+  hosts: observability
+  become: true
+  roles:
+    - elk
+
+- name: Instalar Filebeat en las VMs que envian logs
+  hosts: log_sources
+  become: true
+  roles:
+    - filebeat

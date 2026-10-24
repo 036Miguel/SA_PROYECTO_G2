@@ -1,0 +1,253 @@
+# Cronjobs Automatizados de Mantenimiento y Analitica (Proyecto Fase 3).
+# Reutilizan las MISMAS imagenes que ya publica el pipeline para
+# identity-service/analytics-service — solo cambia el `command`, igual
+# que PRACTICA-10/scripts/deploy-monitoring.sh reutiliza imagenes de
+# worker/catalog para sus propios jobs puntuales.
+
+# ---------- 1. Purga y Seguridad (identity-service) ----------
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: purgar-sesiones
+  namespace: yousac
+spec:
+  schedule: "0 3 * * *" # todos los dias 03:00
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          imagePullSecrets:
+            - name: ghcr-pull-secret
+          # Sidecar nativo (restartPolicy: Always dentro de initContainers,
+          # soportado desde K8s 1.29): arranca antes que el contenedor
+          # principal y Kubernetes lo da de baja solo cuando este termina —
+          # a diferencia de ponerlo como container normal, el Job SI llega
+          # a Completed en vez de quedarse colgado con el proxy corriendo.
+          initContainers:
+            - name: cloud-sql-proxy
+              image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.14.0
+              restartPolicy: Always
+              args:
+                - "--address=127.0.0.1"
+                - "--port=3306"
+                - "--credentials-file=/secrets/cloudsql/credentials.json"
+                - "$(CLOUD_SQL_INSTANCE_CONNECTION_NAME)"
+              env:
+                - name: CLOUD_SQL_INSTANCE_CONNECTION_NAME
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: CLOUD_SQL_INSTANCE_CONNECTION_NAME }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { cpu: 100m, memory: 128Mi }
+              volumeMounts:
+                - name: cloudsql-proxy-key
+                  mountPath: /secrets/cloudsql
+                  readOnly: true
+          containers:
+            - name: purgar-sesiones
+              image: {{ registry }}/identity-service:{{ image_tag }}
+              # El Dockerfile de identity-service usa WORKDIR /app en la
+              # etapa final y copia el build a services/identity-service/dist
+              # (igual que su CMD: "services/identity-service/dist/server.js") —
+              # confirmado ejecutando el script real dentro del contenedor.
+              command: ["node", "services/identity-service/dist/scripts/purgarSesiones.js"]
+              env:
+                - name: DB_HOST
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: DB_HOST }
+                - name: DB_PORT
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: DB_PORT }
+                - name: DB_NAME
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: IDENTITY_DB_NAME }
+                - name: DB_USER
+                  valueFrom:
+                    secretKeyRef: { name: cloudsql-credentials, key: DB_USER }
+                - name: DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: cloudsql-credentials, key: DB_PASSWORD }
+              resources:
+                requests: { cpu: 50m, memory: 96Mi }
+                limits: { cpu: 200m, memory: 192Mi }
+          volumes:
+            - name: cloudsql-proxy-key
+              secret:
+                secretName: cloudsql-proxy-key
+---
+# ---------- 2. Agregacion de Tendencias (analytics-service) ----------
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: calentar-cache
+  namespace: yousac
+spec:
+  # Mas frecuente que el TTL mas corto (CACHE_TTL_RANKING=300s): el
+  # cache nunca deberia expirar sin que ya haya un valor nuevo listo.
+  schedule: "*/4 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          imagePullSecrets:
+            - name: ghcr-pull-secret
+          initContainers:
+            - name: cloud-sql-proxy
+              image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.14.0
+              restartPolicy: Always
+              args:
+                - "--address=127.0.0.1"
+                - "--port=3306"
+                - "--credentials-file=/secrets/cloudsql/credentials.json"
+                - "$(CLOUD_SQL_INSTANCE_CONNECTION_NAME)"
+              env:
+                - name: CLOUD_SQL_INSTANCE_CONNECTION_NAME
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: CLOUD_SQL_INSTANCE_CONNECTION_NAME }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { cpu: 100m, memory: 128Mi }
+              volumeMounts:
+                - name: cloudsql-proxy-key
+                  mountPath: /secrets/cloudsql
+                  readOnly: true
+          containers:
+            - name: calentar-cache
+              image: {{ registry }}/analytics-service:{{ image_tag }}
+              command: ["python", "-m", "app.scripts.calentar_cache"]
+              env:
+                - name: DB_HOST
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: DB_HOST }
+                - name: DB_PORT
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: DB_PORT }
+                - name: DB_NAME
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: ANALYTICS_DB_NAME }
+                - name: DB_USER
+                  valueFrom:
+                    secretKeyRef: { name: cloudsql-credentials, key: DB_USER }
+                - name: DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: cloudsql-credentials, key: DB_PASSWORD }
+                - name: REDIS_HOST
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: REDIS_HOST }
+                - name: REDIS_PORT
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: REDIS_PORT }
+                - name: CACHE_TTL_RANKING
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: CACHE_TTL_RANKING }
+                - name: CACHE_TTL_TENDENCIAS
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: CACHE_TTL_TENDENCIAS }
+                - name: PLAYBACK_SERVICE_URL
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: PLAYBACK_SERVICE_URL }
+              resources:
+                requests: { cpu: 100m, memory: 192Mi }
+                limits: { cpu: 300m, memory: 384Mi }
+          volumes:
+            - name: cloudsql-proxy-key
+              secret:
+                secretName: cloudsql-proxy-key
+---
+# ---------- 3. Notificacion de Repaso (analytics-service -> identity-service) ----------
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: notificar-repaso
+  namespace: yousac
+spec:
+  schedule: "0 8 * * 1" # todos los lunes 08:00
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          imagePullSecrets:
+            - name: ghcr-pull-secret
+          initContainers:
+            - name: cloud-sql-proxy
+              image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.14.0
+              restartPolicy: Always
+              args:
+                - "--address=127.0.0.1"
+                - "--port=3306"
+                - "--credentials-file=/secrets/cloudsql/credentials.json"
+                - "$(CLOUD_SQL_INSTANCE_CONNECTION_NAME)"
+              env:
+                - name: CLOUD_SQL_INSTANCE_CONNECTION_NAME
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: CLOUD_SQL_INSTANCE_CONNECTION_NAME }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { cpu: 100m, memory: 128Mi }
+              volumeMounts:
+                - name: cloudsql-proxy-key
+                  mountPath: /secrets/cloudsql
+                  readOnly: true
+          containers:
+            - name: notificar-repaso
+              image: {{ registry }}/analytics-service:{{ image_tag }}
+              command: ["python", "-m", "app.scripts.notificar_repaso"]
+              env:
+                - name: DB_HOST
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: DB_HOST }
+                - name: DB_PORT
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: DB_PORT }
+                - name: DB_NAME
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: ANALYTICS_DB_NAME }
+                - name: DB_USER
+                  valueFrom:
+                    secretKeyRef: { name: cloudsql-credentials, key: DB_USER }
+                - name: DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: cloudsql-credentials, key: DB_PASSWORD }
+                - name: REDIS_HOST
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: REDIS_HOST }
+                - name: REDIS_PORT
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: REDIS_PORT }
+                - name: CACHE_TTL_RANKING
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: CACHE_TTL_RANKING }
+                - name: CACHE_TTL_TENDENCIAS
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: CACHE_TTL_TENDENCIAS }
+                - name: PLAYBACK_SERVICE_URL
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: PLAYBACK_SERVICE_URL }
+                - name: IDENTITY_SERVICE_URL
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: IDENTITY_SERVICE_URL }
+                - name: FRONTEND_BASE_URL
+                  valueFrom:
+                    configMapKeyRef: { name: app-config, key: FRONTEND_BASE_URL }
+              resources:
+                requests: { cpu: 100m, memory: 192Mi }
+                limits: { cpu: 300m, memory: 384Mi }
+          volumes:
+            - name: cloudsql-proxy-key
+              secret:
+                secretName: cloudsql-proxy-key

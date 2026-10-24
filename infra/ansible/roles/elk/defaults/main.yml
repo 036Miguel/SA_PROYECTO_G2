@@ -1,0 +1,42 @@
+---
+# Version unica de Elasticsearch, Logstash y Kibana.
+elk_version: "8.15.3"
+
+elk_dir: /opt/elk
+
+# IPs de obs-vm para los SAN del certificado y la URL publica de Kibana.
+obs_vm_external_ip: "{{ ansible_host | default('') }}"
+obs_vm_internal_ip: ""
+
+# Credenciales: solo por variables de entorno del controlador (nunca en el repo).
+elastic_password: "{{ lookup('env', 'ELASTIC_PASSWORD') }}"
+kibana_system_password: "{{ lookup('env', 'KIBANA_SYSTEM_PASSWORD') }}"
+logstash_writer_password: "{{ lookup('env', 'LOGSTASH_WRITER_PASSWORD') }}"
+
+es_java_opts: "-Xms2g -Xmx2g"
+ls_java_opts: "-Xms512m -Xmx512m"
+
+# Puerto Beats publicado en 0.0.0.0 (el firewall de GCP limita el origen).
+logstash_beats_port: 5044
+
+# TLS
+elk_certs_dir: "{{ elk_dir }}/certs"
+elk_certs_uid: 1000
+elk_cert_validity: "+3650d"
+# CA descargado al controlador para que el rol filebeat lo distribuya.
+elk_ca_local_path: "{{ playbook_dir }}/../.artifacts/elk-ca.crt"
+
+# Nginx: autofirmado por defecto; para un certificado real indicar rutas
+# locales (en el controlador) del certificado y la llave.
+elk_nginx_cert_src: ""
+elk_nginx_key_src: ""
+
+# Docker
+elk_docker_apt_arch: amd64
+
+# Retencion (dias)
+elk_logs_retention_days: 7
+elk_audit_retention_days: 30
+
+# Objetos guardados de Kibana (data views, busquedas, Lens, dashboard).
+elk_kibana_objects_src: "{{ playbook_dir }}/../../observability/kibana/saved-objects.ndjson"

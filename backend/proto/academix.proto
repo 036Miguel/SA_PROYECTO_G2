@@ -1,0 +1,116 @@
+syntax = "proto3";
+
+package academix;
+
+option go_package = "github.com/academica-vod/academix-service/internal/pb;pb";
+
+// Microservicio de integracion con Academix (Go)
+// Unico punto de salida de YoUSAC hacia el sistema de talleres Academix:
+// talleres por curso, reservas, y certificados. No guarda estado propio;
+// la fuente de verdad es Academix. Los errores de negocio viajan como
+// codigos gRPC: FAILED_PRECONDITION (sin carne), ALREADY_EXISTS,
+// NOT_FOUND y UNAVAILABLE.
+service IntegracionAcademixService {
+  rpc ListarTalleresPorCurso (ListarTalleresRequest) returns (ListarTalleresResponse);
+  rpc SolicitarReserva (SolicitarReservaRequest) returns (SolicitarReservaResponse);
+  rpc ObtenerReserva (ObtenerReservaRequest) returns (Reserva);
+  rpc ListarMisReservas (UsuarioRequest) returns (ListarReservasResponse);
+  rpc ListarCertificados (UsuarioRequest) returns (ListarCertificadosResponse);
+  rpc DescargarCertificado (DescargarCertificadoRequest) returns (stream FragmentoArchivo);
+}
+
+message UsuarioRequest {
+  int32 usuario_id = 1;
+}
+
+// ---------- Talleres ----------
+
+message ListarTalleresRequest {
+  string curso_codigo = 1;
+}
+
+message Taller {
+  string evento_id = 1;
+  string titulo = 2;
+  string categoria = 3;
+  string ponente_nombre = 4;
+  string ponente_titulo = 5;
+  string fecha = 6;
+  string hora = 7;
+  string duracion = 8;
+  int32 cupos_totales = 9;
+  int32 cupos_disponibles = 10;
+  string ubicacion = 11;
+  int32 creditos = 12;
+  repeated string etiquetas = 13;
+}
+
+// stale = true cuando Academix no respondio y se sirvio la copia en cache.
+message ListarTalleresResponse {
+  repeated Taller items = 1;
+  bool stale = 2;
+}
+
+// ---------- Reservas ----------
+
+message SolicitarReservaRequest {
+  int32 usuario_id = 1;
+  string evento_id = 2;
+  string idempotency_key = 3;
+}
+
+message SolicitarReservaResponse {
+  string tracking_id = 1;
+  string estado = 2;
+}
+
+message ObtenerReservaRequest {
+  int32 usuario_id = 1;
+  string tracking_id = 2;
+}
+
+message Reserva {
+  string tracking_id = 1;
+  string evento_id = 2;
+  string estado = 3;
+  string ticket_id = 4;
+  string codigo_validacion = 5;
+  string motivo_rechazo = 6;
+  string fecha_creacion = 7;
+  string fecha_procesado = 8;
+}
+
+message ListarReservasResponse {
+  repeated Reserva items = 1;
+}
+
+// ---------- Certificados ----------
+
+message Certificado {
+  string certificado_id = 1;
+  string diploma_id = 2;
+  string evento_titulo = 3;
+  string curso = 4;
+  string fecha_emision = 5;
+  string fecha_expiracion = 6;
+  int32 creditos = 7;
+  string estado = 8;
+  string codigo_autenticidad = 9;
+  string url_verificacion = 10;
+}
+
+message ListarCertificadosResponse {
+  repeated Certificado items = 1;
+}
+
+message DescargarCertificadoRequest {
+  int32 usuario_id = 1;
+  string certificado_id = 2;
+}
+
+// El PDF viaja en fragmentos (server streaming) para no cargarlo entero
+// en un solo mensaje gRPC.
+message FragmentoArchivo {
+  bytes datos = 1;
+  string content_type = 2;
+}

@@ -1,6 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { UserRound, Lock, Bell, Info, BookOpen } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { UserRound, Lock, Bell, Info, BookOpen, Ticket, Award } from 'lucide-react';
 import { AppLayout } from '../layout/AppLayout';
+import { puedeReservarAcademix } from '../utils/academixVisibilidad';
 import { useAuth } from '../context/AuthContext';
 import { authApi } from '../api/authApi';
 import { catalogApi, SeccionInscritaBody } from '../api/catalogApi';
@@ -180,6 +182,31 @@ export function CuentaPage() {
                     </form>
                 </div>
 
+                {puedeReservarAcademix(user?.roles) && (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <Link
+                            to="/academix/reservas"
+                            className="flex items-center gap-3 rounded-xl2 bg-white p-5 shadow-sm ring-1 ring-slate-100 hover:ring-brand-300"
+                        >
+                            <Ticket className="h-4 w-4 flex-shrink-0 text-brand-500" />
+                            <div>
+                                <p className="text-sm font-bold text-brand-950">Mis reservas de Academix</p>
+                                <p className="text-xs text-slate-500">Estado de tus reservas de talleres y tus tickets</p>
+                            </div>
+                        </Link>
+                        <Link
+                            to="/academix/certificaciones"
+                            className="flex items-center gap-3 rounded-xl2 bg-white p-5 shadow-sm ring-1 ring-slate-100 hover:ring-brand-300"
+                        >
+                            <Award className="h-4 w-4 flex-shrink-0 text-brand-500" />
+                            <div>
+                                <p className="text-sm font-bold text-brand-950">Mis certificaciones</p>
+                                <p className="text-xs text-slate-500">Diplomas y certificados emitidos en Academix</p>
+                            </div>
+                        </Link>
+                    </div>
+                )}
+
                 <div className="rounded-xl2 bg-white p-5 shadow-sm ring-1 ring-slate-100">
                     <h3 className="flex items-center gap-2 text-sm font-bold text-brand-950">
                         <Lock className="h-4 w-4 text-brand-500" />
@@ -343,5 +370,3 @@ function ToggleRow({
         </div>
     );
 }
-
-
