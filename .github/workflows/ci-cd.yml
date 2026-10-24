@@ -406,6 +406,68 @@ jobs:
             echo "- Estado: \`kubectl -n yousac get managedcertificate,ingress,pods\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # ----------------------------------------------------------------------
+  # 3) Smoke tests: verifican que lo recien desplegado RESPONDE de punta a
+  #    punta (no basta con que los pods esten "Running").
+  # ----------------------------------------------------------------------
+  smoke-tests:
+    name: Smoke tests · GKE
+    needs: [provision, configure-deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+        with:
+          install_components: gke-gcloud-auth-plugin
+
+      - name: Obtener credenciales del clúster
+        uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: ${{ needs.provision.outputs.cluster_name }}
+          location: ${{ needs.provision.outputs.cluster_location }}
+
+      - name: Smoke 1 · todos los Deployments disponibles
+        run: kubectl -n yousac wait --for=condition=available deployment --all --timeout=180s
+
+      - name: Smoke 2 · servicios internos responden (ClusterIP)
+        run: |
+          kubectl -n yousac run "smoke-${GITHUB_RUN_ID}" --rm -i --restart=Never \
+            --image=curlimages/curl:8.10.1 --command -- sh -c '
+              set -e
+              echo "api-gateway:";        curl -fsS http://api-gateway:8080/health; echo
+              echo "federation-service:"; curl -fsS http://federation-service:8090/health; echo
+              echo "frontend:";           curl -fsS -o /dev/null -w "HTTP %{http_code}\n" http://frontend:80/
+            '
+
+      - name: Smoke 3 · el Ingress publico responde
+        env:
+          INGRESS_IP: ${{ needs.provision.outputs.ingress_ip }}
+        run: |
+          # El balanceador tarda unos minutos en programarse tras crear o cambiar
+          # el Ingress; 200 o 301 (redireccion a HTTPS) prueban que enruta.
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://${INGRESS_IP}.nip.io/" || true)
+            echo "intento $i: HTTP $code"
+            case "$code" in 200|301|302) exit 0 ;; esac
+            sleep 10
+          done
+          echo "::error::El Ingress no respondio en 5 minutos."
+          exit 1
+
+      - name: Smoke 4 · HTTPS con certificado administrado (informativo)
+        continue-on-error: true
+        env:
+          INGRESS_IP: ${{ needs.provision.outputs.ingress_ip }}
+        run: |
+          # Solo advierte: la primera vez el certificado de Google tarda 15-60 min.
+          curl -fsS --retry 3 --retry-delay 5 -o /dev/null -w "HTTPS %{http_code}\n" "https://${INGRESS_IP}.nip.io/" \
+            || echo "::warning::HTTPS aun no disponible (certificado en aprovisionamiento)."
+
   # Bucket de Material Adjunto + politica de acceso (estado propio de YoUSAC).
   # No bloquea el despliegue: si falla, las apps siguen usando el bucket existente.
   provision-storage:
