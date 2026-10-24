@@ -131,7 +131,11 @@ export function CatalogoPage() {
                 </div>
             )}
 
-            {busqueda.trim().length >= 2 && <ResultadosClases busqueda={busqueda.trim()} />}
+            {busqueda.trim().length >= 2 ? (
+                <ResultadosClases busqueda={busqueda.trim()} />
+            ) : (
+                <ResultadosClases busqueda="" fuente="externa" />
+            )}
         </AppLayout>
     );
 }

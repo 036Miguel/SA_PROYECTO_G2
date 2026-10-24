@@ -169,8 +169,9 @@ listClases: (params: ListClasesParams = {}) => {
 },
 
 /** Buscador unificado: clases locales + clases del grupo federado, con su origen. */
-buscarUnificado: (params: { busqueda?: string; pagina?: number } = {}) => {
+buscarUnificado: (params: { busqueda?: string; pagina?: number; fuente?: 'externa' } = {}) => {
     const query = new URLSearchParams();
+    if (params.fuente) query.set('fuente', params.fuente);
     if (params.busqueda) query.set('busqueda', params.busqueda);
     if (params.pagina) query.set('pagina', String(params.pagina));
     return apiFetch<BusquedaUnificadaResponseBody>(`/api/catalog/buscar?${query.toString()}`, { method: 'GET' });
