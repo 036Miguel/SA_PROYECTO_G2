@@ -115,6 +115,22 @@
   when: lookup('env', 'FEDERATION_PEER_KEY') | length > 0
   no_log: true
 
+- name: Secret academix-secrets (credenciales de Academix, opcional)
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata: { name: academix-secrets, namespace: "{{ namespace }}" }
+      type: Opaque
+      stringData:
+        ACADEMIX_BASE_URL: "{{ lookup('env', 'ACADEMIX_BASE_URL') }}"
+        ACADEMIX_JWT_SECRET: "{{ lookup('env', 'ACADEMIX_JWT_SECRET') }}"
+  when:
+    - lookup('env', 'ACADEMIX_BASE_URL') | length > 0
+    - lookup('env', 'ACADEMIX_JWT_SECRET') | length > 0
+  no_log: true
+
 - name: Secret ghcr-pull-secret (descarga de imagenes privadas de GHCR)
   kubernetes.core.k8s:
     state: present
@@ -151,6 +167,7 @@
     - 06-playback-service.yaml.j2
     - 07-analytics-service.yaml.j2
     - 08-federation-service.yaml.j2
+    - 08-academix-service.yaml.j2
     - 08-api-gateway.yaml.j2
     - 09-frontend.yaml.j2
 

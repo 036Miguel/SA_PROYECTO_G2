@@ -1,0 +1,81 @@
+# Servicio de integracion con Academix (Go, gRPC). Sin base de datos, asi que
+# no lleva sidecar de Cloud SQL. Solo ClusterIP: lo consume el api-gateway.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: academix-service
+  namespace: {{ namespace }}
+  labels:
+    app: academix-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: academix-service
+  template:
+    metadata:
+      labels:
+        app: academix-service
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      containers:
+        - name: academix-service
+          image: {{ registry }}/academix-service:{{ image_tag }}
+          ports:
+            - containerPort: 50055
+          env:
+            - name: PORT
+              value: "50055"
+            - name: SERVICE_ENV
+              value: "prod"
+            - name: IDENTITY_GRPC_ADDR
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: IDENTITY_SERVICE_URL }
+            - name: REDIS_HOST
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: REDIS_HOST }
+            - name: REDIS_PORT
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: REDIS_PORT }
+            # Credenciales de Academix: optional, sin el Secret el servicio
+            # arranca igual y responde degradado (sin integracion).
+            - name: ACADEMIX_BASE_URL
+              valueFrom:
+                secretKeyRef: { name: academix-secrets, key: ACADEMIX_BASE_URL, optional: true }
+            - name: ACADEMIX_JWT_SECRET
+              valueFrom:
+                secretKeyRef: { name: academix-secrets, key: ACADEMIX_JWT_SECRET, optional: true }
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          # Probe gRPC nativo: el servicio registra el health service estandar.
+          livenessProbe:
+            grpc:
+              port: 50055
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            failureThreshold: 3
+          readinessProbe:
+            grpc:
+              port: 50055
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: academix-service
+  namespace: {{ namespace }}
+spec:
+  type: ClusterIP
+  selector:
+    app: academix-service
+  ports:
+    - port: 50055
+      targetPort: 50055

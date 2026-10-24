@@ -38,6 +38,15 @@ spec:
             - name: FEDERATION_SERVICE_URL
               valueFrom:
                 configMapKeyRef: { name: app-config, key: FEDERATION_SERVICE_URL }
+            - name: ACADEMIX_SERVICE_URL
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: ACADEMIX_SERVICE_URL }
+            - name: TRUST_PROXY_HOPS
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: TRUST_PROXY_HOPS }
+            - name: SERVICE_ENV
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: SERVICE_ENV }
             - name: COOKIE_ACCESS_NAME
               valueFrom:
                 configMapKeyRef: { name: app-config, key: COOKIE_ACCESS_NAME }
