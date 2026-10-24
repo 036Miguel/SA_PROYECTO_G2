@@ -1,3 +1,5 @@
+1. Carátula formal e Índice estructurado. 
+
 ## Índice
 1. Introducción
 2. Requerimientos del sistema
@@ -8,26 +10,7 @@
 7. Diseño UI/UX Fase 2 (Quetxal TV) — Mockups Nuevos
 8. Conclusiones
 
-## Introducción
-El presente documento describe el análisis y diseño de la plataforma **YoUSAC**, una solución orientada a mejorar el acceso a clases grabadas dentro del entorno académico. El objetivo principal es modelar de forma estructurada los requisitos, procesos, componentes y flujos de interacción del sistema, para garantizar una arquitectura coherente, escalable y alineada con las necesidades de estudiantes, docentes y personal administrativo.
 
-La documentación incluye la definición de requerimientos funcionales y no funcionales, el modelado de casos de uso, la propuesta de arquitectura basada en múltiples vistas, el diseño de datos y la definición de la experiencia de usuario. Cada uno de estos artefactos aporta una visión complementaria que permite comprender el comportamiento del sistema desde diferentes niveles de abstracción.
-
-## Desarrollo de los diagramas
-El desarrollo de los diagramas de la plataforma se realizó con el propósito de representar visualmente los principales aspectos del sistema, desde su contexto de operación hasta la estructura técnica y la interacción con los usuarios. Cada diagrama fue elaborado para facilitar la comprensión del problema, identificar actores, definir funcionalidades clave y establecer una base sólida para la implementación.
-
-- Diagrama de contexto: representa el entorno del sistema y las interacciones principales con los actores externos, permitiendo identificar los límites del proyecto y los servicios que debe ofrecer.
-- Diagrama de casos de uso de alto nivel: organiza las funcionalidades más importantes del sistema en grupos temáticos, como identidad, visualización de clases, avance de reproducción, analítica y notificaciones.
-- Primera descomposición: permite desglosar las funciones principales del sistema en módulos más específicos, mostrando cómo se relacionan entre sí y qué responsabilidades asume cada uno.
-- Casos de uso expandidos: detallan los flujos principales, alternativos y de excepción de cada caso de uso, lo que ayuda a comprender las reglas de negocio y los escenarios de interacción del usuario.
-- Vista de arquitectura 4+1: describe la solución técnica desde cinco perspectivas complementarias: escenarios, lógica, procesos, componentes y despliegue, proporcionando una visión integral de la implementación propuesta.
-- Diseño del modelado de datos: representa la estructura lógica de la información del sistema, incluyendo entidades, relaciones y elementos propios de la arquitectura por microservicios, como procedimientos almacenados, vistas, funciones y triggers.
-- Diseño UI/UX: presenta la propuesta visual de la interfaz, con mockups que muestran cómo los usuarios interactúan con el sistema en tareas clave como autenticación, navegación, reproducción y consulta de información.
-
-Este conjunto de diagramas constituye una base de análisis y diseño que permite validar el alcance del sistema, reducir ambigüedades y orientar la construcción de una solución más robusta y mantenible.
-
----
----
 
 # Requerimientos del sistema 
 ### Requerimientos Funcionales (RF) 
@@ -168,6 +151,25 @@ Listado formal, numerado y priorizado de todas las funciones de la plataforma.
 
 ---
 
+## CU11, CU12 y CU13: Sistema de Reservas de Cupo, Emisión de Certificados y Portal Público de Verificación
+
+| No. RF | Descripción | Actores Involucrados |
+| :--- | :--- | :--- |
+| **RF-066** | El sistema debe listar los eventos académicos disponibles (talleres, conferencias, laboratorios, certificaciones), mostrando ponente, curso asociado, fecha, duración, cupos totales/disponibles y prerrequisitos. | Estudiante |
+| **RF-067** | El sistema debe permitir filtrar/buscar el catálogo de eventos por categoría, curso o texto libre. | Estudiante |
+| **RF-068** | El estudiante autenticado debe poder iniciar una solicitud de reserva de cupo para un evento con disponibilidad. | Estudiante |
+| **RF-069** | Toda solicitud de reserva debe **encolarse de forma asíncrona** en el Message Broker (Servicio de Reservas/Ticketing) en vez de bloquear la petición del cliente hasta confirmar el cupo. | Sistema (Backend) |
+| **RF-070** | El sistema debe informar al estudiante el estado de su solicitud mediante un identificador de seguimiento único (`trackingId`) y consulta periódica o polling. | Sistema (Backend) |
+| **RF-071** | Una vez procesada la solicitud, el sistema debe emitir un **ticket de reserva** con identificador único y código de validación, decrementando el cupo disponible del evento de forma atómica. | Sistema (Backend) |
+| **RF-AP-07** | Si el cupo se agota mientras la solicitud está en cola, el sistema debe persistir el resultado como rechazado e informar al estudiante sin generar un ticket. | Sistema (Backend) |
+| **RF-AP-08** | El Servicio de Certificados debe emitir diplomas digitales con firma criptográfica al completar un evento de certificación, asociados al estudiante, el curso y el evento (`<<planificado>>`). | Sistema (Backend) |
+| **RF-AP-09** | El sistema debe exponer un portal **público** donde cualquiera pueda ingresar el identificador o hash de un diploma y consultar su validez. | Público |
+| **RF-AP-10** | El resultado de la verificación debe mostrar el estado del certificado (**vigente**, **revocado** o **expirado**), la firma y los datos académicos asociados, sin exponer información sensible. | Sistema (Backend) |
+| **RF-AP-11** | Los servicios de negocio (`catalog`, `reservations`, `worker`) deben poder desplegarse y escalar de forma independiente entre sí. | Sistema (Backend) |
+
+
+---
+
 
 ### Requerimientos NO Funcionales (RNF) 
 Especificación cuantitativa de atributos de calidad. Se presentan los RNF organizados por categorías:
@@ -228,31 +230,47 @@ Especificación cuantitativa de atributos de calidad. Se presentan los RNF organ
 | :--- | :--- | :--- |
 | **RNF-14** | Consistencia de Contratos | El 100% de la comunicación interna debe estar respaldada por contratos **Protocol Buffers (.proto)** estrictos. |
 | **RNF-25** | Punto de Entrada Único en K8s | El **100%** del tráfico HTTP/HTTPS externo debe ingresar por el **Ingress Controller** y ser enrutado hacia el API Gateway y el Frontend; ningún pod es alcanzable directamente desde fuera del clúster. |
+| **RNF-26** | Rendimiento | El API que recibe una solicitud de reserva debe publicarla en la cola del broker en **menos de 300 ms**, respondiendo `202 Accepted` sin esperar la transacción en base de datos. |
+| **RNF-27** | Escalabilidad | El sistema debe soportar ráfagas masivas de solicitudes de reserva concurrentes sin pérdida de mensajes gracias a colas durables en RabbitMQ. |
+| **RNF-28** | Disponibilidad | El portal público de verificación y catálogo debe tener alta disponibilidad al no competir por bloqueos transaccionales con el proceso de reservas. |
+| **RNF-29** | Latencia | El catálogo de eventos debe responder en **menos de 500 ms** bajo condiciones normales de carga mediante endpoints HTTP directos en Caddy. |
+| **RNF-30** | Integridad | Las operaciones de cupo deben ser atómicas (`UPDATE ... WHERE cupos_disponibles > 0`) para prevenir sobreventa o cupos negativos. |
+| **RNF-31** | Consistencia | La persistencia de reservas es idempotente mediante UPSERT indexado por `tracking_id`, permitiendo reintentos seguros. |
+| **RNF-32** | Desacoplamiento | `reservations` y `worker` se comunican exclusivamente a través del broker; la comunicación entre `worker` y `catalog` es interna mediante contratos binarios gRPC. |
+| **RNF-33** | Inmutabilidad | La VM de desarrollo no compila código (`no build`); consume imágenes preconstruidas desde el Container Registry (`ghcr.io`). |
 
 
----
----
+<!-- ///////////////////////////////////////////////////////// aca inicia otra area///////////////////////////////////////////////////////// -->
 
 # Modelo de Casos de Uso (UML) 
 
-### Core del Negocio
-**YoUSAC** es una plataforma web de **streaming de video bajo demanda (VOD)** diseñada para modernizar y centralizar el acceso a las **clases grabadas** de una institución educativa, facilitando el repaso y la autoformación de los estudiantes universitarios.
-
-### Diagrama de Contexto 
+### Diagrama de Contexto de YoUSAC
 
 ![Contexto](img/DiagramaContexto.png)
 
-### Diagrama de Casos de uso de alto nivel 
+### Diagrama de Contexto de Academix Pass & CertiHub
+
+![Diagrama de Contexto](img/DiagramaContexto_AcademixPass.svg)
+
+### Diagrama de Alto Nivel de YoUSAC
 
 ![Alto](img/AltoNivel.png)
 
-### Primera descomposición: Diagrama detallado por módulo utilizando relaciones 
+### Diagrama de Alto Nivel de Academix Pass & CertiHub
+
+![Diagrama de Alto Nivel](img/DiagramaAltoNivel_AcademixPass.svg)
+
+### Primera Descomposición: YoUSAC
 
 ![Contexto](img/PrimeraDescomCDU.png)
 
+### Primera Descomposición: Academix Pass & CertiHub
+
+![Primera Descomposición](img/PrimeraDescomposicion_AcademixPass.svg)
+
 
 ### Casos de uso expandidos: Documentación de todos los casos de uso identificados con flujos principales, alternativos y de excepción con su propio diagrama local.
-En esta sección se documentan los casos de uso expandidos, incluyendo diagramas locales y descripciones detalladas de los flujos principales, alternativos y de excepción para cada caso de uso identificado en el sistema.
+En esta sección se documentan los casos expandidos, incluyendo descripciones detalladas de los flujos principales, alternativos y de excepción para cada caso de uso identificado en el sistema.
 
 * CDU-1: Gestión de Identidad y Permisos (RBAC)
 
@@ -551,6 +569,154 @@ En esta sección se documentan los casos de uso expandidos, incluyendo diagramas
 | **Excepción 1a (Sin sesiones vencidas)** | Si no hay sesiones que cumplan el criterio de purga, el `CronJob` termina normalmente reportando cero filas eliminadas, sin tratarlo como un error. |
 | **Excepción 2a (Ranking vacío)** | Si el ranking global no tiene clases registradas todavía, el `CronJob` de Notificación de Repaso no envía ningún correo en ese ciclo. |
 | **Excepción 3a (Conexión a la base de datos no disponible)** | Si el *sidecar* del proxy de Cloud SQL no logra establecer conexión, el `Job` de ese ciclo termina en fallo y Kubernetes lo reintenta según su política, sin afectar a los microservicios que siguen activos. |
+
+
+---
+---
+
+* CDU-11: Explorar catálogo y reservar cupo
+
+![CDU-AP-1 Expandido](img/CDU-AP1Expandido.svg)
+
+### **Descripción**
+
+| Campo | Descripción |
+| :--- | :--- |
+| **Identificador caso de uso** | **CDU-AP-1** |
+| **Nombre del caso de uso** | **Explorar catálogo y reservar cupo** |
+| **Actores** | Estudiante, Catedrático/Auxiliar, Message Broker (RabbitMQ). |
+| **Propósito** | Permitir que el estudiante explore los eventos académicos disponibles y reserve un cupo sin bloqueo de conexión, garantizando equidad y persistencia. |
+| **Visión General** | El **Servicio de Catálogo** expone los eventos y cupos en tiempo real. Al solicitar reserva, la petición llega al **Servicio de Reservas**, el cual valida el formato y encola la solicitud en RabbitMQ retornando `202 Accepted` de inmediato. El **Worker** extrae la solicitud, valida y descuenta el cupo atómicamente vía gRPC contra Catálogo, genera el ticket y persiste el resultado en PostgreSQL. |
+| **Tipo** | Primario |
+
+
+---
+---
+
+
+* CDU-12: Verificar credencial o diploma
+
+![CDU-AP-2 Expandido](img/CDU-AP2Expandido.svg)
+
+### **Descripción**
+
+| Campo | Descripción |
+| :--- | :--- |
+| **Identificador caso de uso** | **CDU-AP-2** |
+| **Nombre del caso de uso** | **Verificar credencial o diploma** |
+| **Actores** | Público (sin autenticación), Administrador de Talleres y Certificados. |
+| **Propósito** | Permitir validar públicamente la legitimidad de un diploma emitido sin requerir autenticación. |
+| **Tipo** | Primario |
+
+
+---
+---
+
+* CDU-13: Emitir certificado
+
+![CDU-AP-3 Expandido](img/CDU-AP3Expandido.svg)
+
+### **Descripción**
+
+| Campo | Descripción |
+| :--- | :--- |
+| **Identificador caso de uso** | **CDU-AP-3** |
+| **Nombre del caso de uso** | **Emitir certificado** |
+| **Actores** | Catedrático/Auxiliar, Administrador, Estudiante. |
+| **Propósito** | Generar un diploma digital con firma criptográfica al completarse satisfactoriamente un taller o certificación. |
+| **Tipo** | Secundario (`planificado`) |
+
+
+
+<!-- ///////////////////////////////////////////////////////// aca inicia otra area///////////////////////////////////////////////////////// -->
+4. Modelo 4+1 Vistas de Kruchten Actualizado: Documentación exhaustiva de las 5 
+vistas reflejando la infraestructura elástica, la red VPC, el clúster K8s, la base de 
+datos externa y los stacks ELK/Prometheus. 
+
+
+<!-- ///////////////////////////////////////////////////////// aca inicia otra area///////////////////////////////////////////////////////// -->
+
+
+
+5. Diagrama de Arquitectura de Alto Nivel / Bloques General: Esquema macro 
+integrado que ilustre la topología completa (VPC, Ingress, Pods gRPC, BD externa, 
+ELK, Prometheus, Grafana, Catálogo federado y conexión con Academix Pass). 
+
+
+<!-- ///////////////////////////////////////////////////////// aca inicia otra area///////////////////////////////////////////////////////// -->
+
+
+6. Diagrama de Flujo del Pipeline CI/CD: Esquema detallado que incluya tests, 
+coverage (75%), build, push a registry, deploy, Smoke Tests y telemetría. 
+
+
+<!-- ///////////////////////////////////////////////////////// aca inicia otra area///////////////////////////////////////////////////////// -->
+
+
+7. Matriz de Decisiones Técnicas (Qué, Por qué y Para qué): Justificación técnica 
+formal ampliada con: Terraform, Ansible, ELK Stack, Prometheus, Grafana, Smoke 
+Tests y Algoritmo de Recomendación. 
+
+<!-- ///////////////////////////////////////////////////////// aca inicia otra area///////////////////////////////////////////////////////// -->
+
+
+8. Matriz SOLID: Justificación analítica detallando Dónde, Cómo y Por qué se aplicaron 
+los 5 principios en los módulos de federación e integración. 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+---
+---
+
 
 
 ---
